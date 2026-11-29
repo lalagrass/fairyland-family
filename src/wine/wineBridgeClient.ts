@@ -112,6 +112,8 @@ export interface WineBridgeStatus {
   running: boolean;
   phase: string;
   scene: string;
+  /** 238：閒置時 `scene` 固定 unknown；sceneLive 是最近一次即時擷取的場景（舊橋接沒有）。 */
+  sceneLive?: string;
   hpPct: number | null;
   mpPct: number | null;
   position?: [number, number] | null;

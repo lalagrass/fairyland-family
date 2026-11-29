@@ -37,6 +37,7 @@ export function WineInputMode({
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
+    (t as unknown as { unref?: () => void }).unref?.();   // 不讓計時器拖住 Node（測試用 happy-dom 掛載整個 UI）
     return () => clearInterval(t);
   }, []);
   const input = snap.status?.input ?? null;
