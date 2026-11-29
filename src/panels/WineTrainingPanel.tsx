@@ -358,7 +358,8 @@ export function WineTrainingPanel({
   const connLabel = connected ? '已連線' : connecting ? '連線中…' : '已斷線';
   const connPillClass = connected ? 'pill run' : 'pill stop';
   const phaseLabel = st ? PHASE_LABELS[st.phase] ?? st.phase : '未連線';
-  const sceneLabel = st ? SCENE_LABELS[st.scene] ?? st.scene : '—';
+  const sceneShown = st ? (st.scene === 'unknown' && st.sceneLive ? st.sceneLive : st.scene) : null;
+  const sceneLabel = sceneShown ? SCENE_LABELS[sceneShown] ?? sceneShown : '—';
   const stopReasonText = formatWineStopReason(st?.stopReason);
   const eventsNewestFirst = [...snap.events].reverse();
   const previewActive = connected && previewEnabled;

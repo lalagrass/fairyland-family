@@ -112,6 +112,8 @@ export interface WineBridgeStatus {
   running: boolean;
   phase: string;
   scene: string;
+  /** 238：閒置時 `scene` 固定 unknown；sceneLive 是最近一次即時擷取的場景（舊橋接沒有）。 */
+  sceneLive?: string;
   hpPct: number | null;
   mpPct: number | null;
   position?: [number, number] | null;
@@ -554,6 +556,10 @@ function withoutInputDelivery(patch: Partial<WineBgConfig>): Record<string, unkn
   return rest as Record<string, unknown>;
 }
 
+/** 238：背景輪詢 `/status` 的間隔（可見／隱藏）。橋接只在事件發生時推 WS，input／state／memscan 會在遊戲啟動後才變，所以一律輪詢。 */
+export const STATUS_POLL_VISIBLE_MS = 3000;
+export const STATUS_POLL_HIDDEN_MS = 10000;
+
 export class WineBridgeClient {
   private snapshot: WineBridgeSnapshot = {
     connState: 'DISCONNECTED',
@@ -568,6 +574,11 @@ export class WineBridgeClient {
   private ws: BridgeWebSocketLike | null = null;
   private manualDisconnect = false;
   private fetchFn: typeof fetch;
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private pollInFlight = false;
+  private pollOn = false;
+  private pollOpts: { visibleMs: number; hiddenMs: number } = { visibleMs: STATUS_POLL_VISIBLE_MS, hiddenMs: STATUS_POLL_HIDDEN_MS };
+  private pollListenersOn = false;
   private webSocketCtor: (new (url: string) => BridgeWebSocketLike) | null;
 
   constructor(transport?: WineBridgeTransport) {
@@ -763,6 +774,7 @@ export class WineBridgeClient {
       const st = await this.requestJson<WineBridgeStatus>(norm, 'GET', '/status');
       this.applyStatus(st);
       this.openWs(norm);
+      this.startStatusPoll();
       return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -787,8 +799,61 @@ export class WineBridgeClient {
     }
   }
 
+  /** 238：不論預覽／更新設定，固定背景輪詢 `/status`（頁面可見 3 秒、隱藏 10 秒；切回分頁或視窗取得焦點立刻補一次；WS 斷線後橋接回來會自動重連）。 */
+  startStatusPoll(opts?: { visibleMs?: number; hiddenMs?: number }): void {
+    if (opts?.visibleMs) this.pollOpts.visibleMs = opts.visibleMs;
+    if (opts?.hiddenMs) this.pollOpts.hiddenMs = opts.hiddenMs;
+    this.pollOn = true;
+    const target = globalThis as unknown as { document?: Document; addEventListener?: (t: string, f: () => void) => void };
+    if (!this.pollListenersOn && target.document) {
+      this.pollListenersOn = true;
+      const kick = () => { if (this.pollOn) void this.pollStatusNow(); };
+      target.document.addEventListener('visibilitychange', () => { if (!target.document!.hidden) kick(); });
+      target.addEventListener?.('focus', kick);
+    }
+    this.schedulePoll();
+  }
+
+  stopStatusPoll(): void {
+    this.pollOn = false;
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
+  }
+
+  private schedulePoll(): void {
+    if (!this.pollOn) return;
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    const hidden = typeof document !== 'undefined' && document.hidden === true;
+    this.pollTimer = setTimeout(() => void this.pollStatusNow(), hidden ? this.pollOpts.hiddenMs : this.pollOpts.visibleMs);
+    (this.pollTimer as { unref?: () => void }).unref?.();
+  }
+
+  /** 立刻輪詢一次（失敗不丟錯；橋接回來時恢復 CONNECTED 並補開 WS）。 */
+  async pollStatusNow(): Promise<void> {
+    if (!this.pollOn || this.manualDisconnect || this.pollInFlight) return;
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) return;
+    this.pollInFlight = true;
+    try {
+      const st = await this.requestJson<WineBridgeStatus>(url, 'GET', '/status');
+      if (!this.pollOn || this.manualDisconnect) return;
+      const wasDown = this.snapshot.connState !== 'CONNECTED';
+      this.applyStatus(st);
+      if (wasDown || !this.ws) this.openWs(url);
+    } catch (err) {
+      if (this.pollOn && !this.manualDisconnect && this.snapshot.connState === 'CONNECTED') {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.emit({ connState: 'DISCONNECTED', error: `橋接連線中斷（${msg}）` });
+      }
+    } finally {
+      this.pollInFlight = false;
+      this.schedulePoll();
+    }
+  }
+
   disconnect(reason?: string): void {
     this.manualDisconnect = true;
+    this.stopStatusPoll();
     this.closeWs();
     this.emit({
       connState: 'DISCONNECTED',
