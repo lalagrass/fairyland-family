@@ -1,5 +1,6 @@
 /** F20 (#95): plain-text diagnostic report built from the bridge /status snapshot (read-only). */
 import { describeInputMode, describeStateSource } from './inputMode';
+import { memscanNote, memscanState, describeMemscanState, describeStateAge, normalizeFound } from './memscan';
 import { formatWineEventLine, formatWineStopReason, type WineBridgeSnapshot } from './wineBridgeClient';
 
 const val = (v: unknown): string => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -57,6 +58,22 @@ export function buildDiagnosticReport(snap: WineBridgeSnapshot, now: number = Da
   L.push(`退回舊送法原因：${val(st.input?.fallback)}`);
   L.push(`狀態來源：${describeStateSource(st.state?.source)}`);
   L.push(`input：${st.input ? JSON.stringify(st.input) : '—（橋接沒有 /status.input）'}`);
+  L.push('');
+  L.push('== 記憶體 memory ==');
+  {
+    const sv = st.state;
+    const ms = st.memscan;
+    L.push(`來源：${describeStateSource(sv?.source)}／資料年齡：${sv ? describeStateAge(sv.ageMs) : '—'}／可用：${val(sv?.available)}`);
+    L.push(`讀不到原因：${val(sv?.reason)}`);
+    if (!ms) {
+      L.push('找位址：—（橋接沒有 /status.memscan）');
+    } else {
+      L.push(`找位址：${describeMemscanState(memscanState(ms))}／階段 ${val(ms.phase)}／正在找 ${val(ms.field)}／候選數 ${val(ms.candidates)}`);
+      const f = normalizeFound(ms.found);
+      L.push(`已找到欄位：${f.length ? f.map(x => `${x.name}（${x.status}）`).join('、') : '無'}`);
+      if (memscanNote(ms)) L.push(`訊息：${memscanNote(ms)}`);
+    }
+  }
   L.push('');
   L.push('== 數字 ==');
   L.push(`往返 ${st.roundTrips}／遭遇 ${st.encounters}／回合 ${st.turns}／動作 ${st.actionsSent}／tick ${st.ticks}`);

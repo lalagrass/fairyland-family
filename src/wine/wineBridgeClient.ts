@@ -1,6 +1,7 @@
 /** W-FamilyUI (#149): Loopback-only HTTP + WebSocket client for Wine background training bridge. */
 import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
+import type { WineMemscanStatus } from './memscan';
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
 
 export type { WalkToCommand, WineNavStatus };
@@ -149,7 +150,17 @@ export interface WineBridgeStatus {
   /** F21：代理 DLL 輸入模式（橋接較舊時沒有此欄位）。 */
   input?: WineInputStatus | null;
   /** WI2：遊戲狀態來源（選填；沒有此欄位就不顯示）。 */
-  state?: { source?: string | null } | null;
+  state?: WineStateStatus | null;
+  /** F22：自動找記憶體位址進度（選填；舊橋接沒有）。 */
+  memscan?: WineMemscanStatus | null;
+}
+
+/** WI2：`/status.state`（選填）。 */
+export interface WineStateStatus {
+  source?: string | null;
+  ageMs?: number | null;
+  available?: boolean | null;
+  reason?: string | null;
 }
 
 /** F21：橋接 `/status.input`（代理 DLL 輸入模式）。舊橋接沒有此欄位；全部欄位都當選填，缺的顯示「未知」。 */
@@ -823,6 +834,34 @@ export class WineBridgeClient {
     const next = res.status && typeof res.status === 'object' ? res.status : null;
     if (prev) this.applyStatus({ ...prev, input: { ...(prev.input ?? {}), ...(next ?? {}), setting: input } });
     return next;
+  }
+
+  /** F22：開始／停止自動找記憶體位址。橋接沒有此端點時丟錯。回應若帶 memscan 就併進快照。 */
+  async memscanStart(): Promise<WineMemscanStatus | null> {
+    return this.postMemscan('/memscan/start');
+  }
+
+  async memscanStop(): Promise<WineMemscanStatus | null> {
+    return this.postMemscan('/memscan/stop');
+  }
+
+  private async postMemscan(path: string): Promise<WineMemscanStatus | null> {
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) {
+      const err = new Error('僅允許本機 loopback 位址');
+      this.emit({ error: err.message });
+      throw err;
+    }
+    try {
+      const res = await this.requestJson<{ memscan?: WineMemscanStatus; status?: { memscan?: WineMemscanStatus } }>(url, 'POST', path, {});
+      const ms = (res.memscan ?? res.status?.memscan ?? null) as WineMemscanStatus | null;
+      const prev = this.snapshot.status;
+      if (prev && ms && typeof ms === 'object') this.applyStatus({ ...prev, memscan: ms });
+      return ms;
+    } catch (err) {
+      this.notePostError(err);
+      throw err;
+    }
   }
 
   async stop(reason = 'manual_stop'): Promise<WineBridgeStatus> {
