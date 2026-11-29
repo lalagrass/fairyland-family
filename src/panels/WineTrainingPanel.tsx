@@ -3,7 +3,14 @@ import { WineDiagnosticsBar } from './WineDiagnosticsBar';
 import { WineInputSelfTest } from './WineInputSelfTest';
 import { WineInputMode } from './WineInputMode';
 import { WineMemscan } from './WineMemscan';
-import { getNotificationPermission, notificationsEnabled, notifyWhenHidden } from '../notify';
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  sendTestNotification,
+  setNotificationsEnabled,
+  type NotificationPermissionState,
+} from '../notify';
+import { STOP_NOTIFY_TITLE, WineStopNotifier } from '../wine/stopNotifier';
 import {
   DEFAULT_BRIDGE_URL,
   DEFAULT_WINE_CONFIG,
@@ -33,9 +40,7 @@ import {
   formatExpPerHour,
   formatTrainingHours,
   scheduleStopDecision,
-  shouldNotifyTrainingStop,
   trainingStats,
-  trainingStopSignature,
 } from '../wine/trainingDashboard';
 
 const SCENE_LABELS: Record<string, string> = {
@@ -125,7 +130,10 @@ export function WineTrainingPanel({
   const [previewHint, setPreviewHint] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const scheduleStopSent = useRef<string | null>(null);
-  const previousStopSignature = useRef<string | null>(null);
+  const stopNotifier = useRef<WineStopNotifier | null>(null);
+  if (stopNotifier.current === null) stopNotifier.current = new WineStopNotifier();
+  const [notifyPerm, setNotifyPerm] = useState<NotificationPermissionState>(() => getNotificationPermission());
+  const [notifyMsg, setNotifyMsg] = useState<string | null>(null);
   const userDisconnected = useRef(false);
   const lastAutoConnectAt = useRef(0);
   const [probeTick, setProbeTick] = useState(0);
@@ -241,19 +249,24 @@ export function WineTrainingPanel({
   }, [client, connected, schedule, st]);
 
   useEffect(() => {
-    const next = trainingStopSignature(connected ? st : null, nowMs);
-    const previous = previousStopSignature.current;
-    previousStopSignature.current = next;
-    if (!shouldNotifyTrainingStop({
-      hidden: typeof document !== 'undefined' && document.hidden,
-      granted: getNotificationPermission() === 'granted',
-      enabled: notificationsEnabled(),
-      previousSignature: previous,
-      nextSignature: next,
-    })) return;
-    const reason = stats.stopReasons.at(-1);
-    notifyWhenHidden('童話家族：視窗練功已停', formatWineStopReason(reason) || '練功已停止');
-  }, [connected, nowMs, st, stats.stopReasons]);
+    // 分頁在背景時停機：系統通知（已授權才送）＋分頁標題標記。橋接斷線時不動作。
+    stopNotifier.current?.observe(connected ? st : null);
+  }, [connected, st]);
+
+  useEffect(() => stopNotifier.current?.attachVisibility(), []);
+
+  const handleAllowNotifications = async () => {
+    // 只在使用者按下按鈕時才詢問瀏覽器權限，不會自動跳出。
+    setNotifyMsg(null);
+    const perm = await requestNotificationPermission();
+    setNotifyPerm(perm);
+    if (perm === 'granted') setNotificationsEnabled(true);
+  };
+
+  const handleTestNotification = () => {
+    const sent = sendTestNotification(STOP_NOTIFY_TITLE, '這是測試通知：練功停機且分頁在背景時，會像這樣跳出。');
+    setNotifyMsg(sent ? '已送出測試通知' : '尚未允許通知，沒有送出');
+  };
 
   const patchSchedule = (patch: Partial<WineTrainingSchedule>) => {
     patchSettings({
@@ -496,6 +509,28 @@ export function WineTrainingPanel({
           </b>
         </div>
       </section>
+      <div className="wine-notify" data-testid="wine-notify">
+        <span data-testid="wine-notify-state">
+          {notifyPerm === 'granted'
+            ? '背景停機通知：已允許（分頁在背景時，練功停了會跳系統通知並在分頁標題加記號）'
+            : notifyPerm === 'denied'
+              ? '背景停機通知：瀏覽器已封鎖，請到網站設定改成允許'
+              : notifyPerm === 'unsupported'
+                ? '背景停機通知：這個瀏覽器不支援'
+                : '背景停機通知：尚未允許'}
+        </span>
+        {notifyPerm === 'default' && (
+          <button type="button" className="item" data-testid="wine-notify-allow" onClick={() => void handleAllowNotifications()}>
+            允許通知
+          </button>
+        )}
+        {notifyPerm === 'granted' && (
+          <button type="button" className="item" data-testid="wine-notify-test" onClick={handleTestNotification}>
+            測試通知
+          </button>
+        )}
+        {notifyMsg && <span className="muted" data-testid="wine-notify-msg">{notifyMsg}</span>}
+      </div>
       <p className="muted wine-note">時數、場數、吃補與停機只顯示橋接回報。橋接沒有回報經驗時，每小時經驗留空。</p>
       <div className="wine-schedule" data-testid="wine-schedule">
         <label>

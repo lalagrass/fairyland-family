@@ -95,3 +95,10 @@ export class WorkNotifier {
     }
   }
 }
+
+/** F11：使用者按「測試通知」時才送，讓人確認系統通知真的會跳（只在已授權時）。回傳有沒有送出。 */
+export function sendTestNotification(title: string, body: string, adapter: NotificationAdapter = browserAdapter()): boolean {
+  if (adapter.permission() !== 'granted') return false;
+  adapter.send(title, body);
+  return true;
+}
