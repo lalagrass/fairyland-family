@@ -7,7 +7,9 @@ import {
   describeStateReason,
   describeStateSource,
   memscanBlockedReason,
+  memscanNote,
   memscanRunning,
+  memscanState,
   normalizeFound,
 } from '../wine/memscan';
 
@@ -73,14 +75,14 @@ export function WineMemscan({
       <div className="muted" data-testid="wine-memscan-hint">{blocked ?? MEMSCAN_HINT}</div>
       {blocked !== null ? <div className="muted" data-testid="wine-memscan-hint2">{MEMSCAN_HINT}</div> : null}
       {ms ? (
-        <div data-testid="wine-memscan-progress" data-state={ms.state ?? ''}>
-          <div>{`狀態：${describeMemscanState(ms.state)}${ms.phase ? `／階段 ${ms.phase}` : ''}`}</div>
+        <div data-testid="wine-memscan-progress" data-state={memscanState(ms) ?? ''}>
+          <div>{`狀態：${describeMemscanState(memscanState(ms))}${ms.phase ? `／階段 ${ms.phase}` : ''}`}</div>
           {ms.field ? <div data-testid="wine-memscan-field">{`正在找：${ms.field}`}</div> : null}
           {typeof ms.candidates === 'number' ? <div data-testid="wine-memscan-candidates">{`候選數：${ms.candidates}`}</div> : null}
           <div data-testid="wine-memscan-found">
             {`已找到：${found.length ? found.map(f => `${f.name}（${f.status}）`).join('、') : '無'}`}
           </div>
-          {ms.message || ms.reason ? <div className="muted" data-testid="wine-memscan-note">{String(ms.message ?? ms.reason)}</div> : null}
+          {memscanNote(ms) ? <div className="muted" data-testid="wine-memscan-note">{memscanNote(ms)}</div> : null}
         </div>
       ) : null}
       {msg && <div className="muted" data-testid="wine-memscan-msg">{msg}</div>}

@@ -3,7 +3,11 @@ import type { WineBridgeStatus, WineInputStatus } from './wineBridgeClient';
 import { describeStateSource } from './inputMode';
 
 export interface WineMemscanStatus {
-  /** idle／running／done／stopped／error（其他字串原樣顯示）。 */
+  /** 宿主實際欄位：`running` 布林、`phase`（idle／preparing／…／done／error／stopped）、`error`、`notFound`。 */
+  running?: boolean | null;
+  error?: string | null;
+  notFound?: unknown;
+  /** idle／running／done／stopped／error（舊版假設的欄位；沒有時由 running／phase 推得）。 */
   state?: string | null;
   phase?: string | null;
   /** 正在找的欄位名稱。 */
@@ -25,8 +29,22 @@ export function describeMemscanState(s: string | null | undefined): string {
   return STATE_LABEL[s] ?? s;
 }
 
+/** 有效狀態：優先用 `state`，否則由宿主的 `running`／`phase` 推得。 */
+export function memscanState(m: WineMemscanStatus | null | undefined): string | null {
+  if (!m) return null;
+  if (m.state) return m.state;
+  if (m.running === true) return 'running';
+  if (m.phase && STATE_LABEL[m.phase]) return m.phase;
+  return m.running === false ? 'idle' : null;
+}
+
 export function memscanRunning(m: WineMemscanStatus | null | undefined): boolean {
-  return !!m && m.state === 'running';
+  return memscanState(m) === 'running';
+}
+
+export function memscanNote(m: WineMemscanStatus | null | undefined): string | null {
+  const n = m?.message ?? m?.reason ?? m?.error;
+  return n ? String(n) : null;
 }
 
 export function normalizeFound(found: unknown): MemFoundItem[] {

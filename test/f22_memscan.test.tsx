@@ -46,6 +46,17 @@ suite('F22 一鍵找位址各狀態');
   assert(describeMemscanState('weird') === 'weird' && describeMemscanState(null) === '—', '未知狀態原樣');
 }
 
+suite('F22 宿主實際欄位（WI2b：running／phase／error）');
+{
+  const real = html(snap({ memscan: { running: true, phase: 'narrowing', field: 'x', candidates: 40, found: {}, notFound: {}, error: null } as never }));
+  assert(startDisabled(real) && real.includes('wine-memscan-stop') && real.includes('尋找中') && real.includes('階段 narrowing'), 'running 布林判為尋找中');
+  const done2 = html(snap({ memscan: { running: false, phase: 'done', found: { x: { type: 'u32', base: 'exe+0x1' } }, notFound: {}, error: null } as never }));
+  assert(done2.includes('完成') && done2.includes('x（ok）') && !done2.includes('exe+0x1'), 'done 與 found 物件不顯示位址');
+  const err2 = html(snap({ memscan: { running: false, phase: 'error', found: {}, error: 'too_many_candidates' } as never }));
+  assert(err2.includes('失敗') && err2.includes('too_many_candidates'), 'error 欄位顯示');
+  assert(describeMemscanState('stopped') === '已停止' && html(snap({ memscan: { running: false, phase: 'stopped' } as never })).includes('已停止'), 'stopped phase');
+}
+
 suite('F22 停用原因');
 {
   const ok = snap({ memscan: { state: 'idle' } });

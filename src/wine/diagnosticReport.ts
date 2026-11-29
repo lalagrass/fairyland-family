@@ -1,6 +1,6 @@
 /** F20 (#95): plain-text diagnostic report built from the bridge /status snapshot (read-only). */
 import { describeInputMode, describeStateSource } from './inputMode';
-import { describeMemscanState, describeStateAge, normalizeFound } from './memscan';
+import { memscanNote, memscanState, describeMemscanState, describeStateAge, normalizeFound } from './memscan';
 import { formatWineEventLine, formatWineStopReason, type WineBridgeSnapshot } from './wineBridgeClient';
 
 const val = (v: unknown): string => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -68,10 +68,10 @@ export function buildDiagnosticReport(snap: WineBridgeSnapshot, now: number = Da
     if (!ms) {
       L.push('找位址：—（橋接沒有 /status.memscan）');
     } else {
-      L.push(`找位址：${describeMemscanState(ms.state)}／階段 ${val(ms.phase)}／正在找 ${val(ms.field)}／候選數 ${val(ms.candidates)}`);
+      L.push(`找位址：${describeMemscanState(memscanState(ms))}／階段 ${val(ms.phase)}／正在找 ${val(ms.field)}／候選數 ${val(ms.candidates)}`);
       const f = normalizeFound(ms.found);
       L.push(`已找到欄位：${f.length ? f.map(x => `${x.name}（${x.status}）`).join('、') : '無'}`);
-      if (ms.message || ms.reason) L.push(`訊息：${val(ms.message ?? ms.reason)}`);
+      if (memscanNote(ms)) L.push(`訊息：${memscanNote(ms)}`);
     }
   }
   L.push('');
