@@ -5,6 +5,11 @@ import {
   describeVariant,
   describeStateSource,
   INPUT_TOGGLE_TAKES_EFFECT,
+  INPUT_DEFAULT_ON_TEXT,
+  INPUT_OFF_TEXT,
+  INPUT_TOGGLE_OFF_LABEL,
+  INPUT_TOGGLE_ON_LABEL,
+  INPUT_PASSTHROUGH_NOTE,
   inputToggleBlockedReason,
 } from '../wine/inputMode';
 
@@ -33,7 +38,7 @@ export function WineInputMode({
     setPending(true);
     try {
       await client.setInputMode(wanted ? 'off' : 'proxy');
-      setMsg(`已設為${wanted ? '關閉' : '開啟'}。${INPUT_TOGGLE_TAKES_EFFECT}`);
+      setMsg(`已設為${wanted ? '關閉' : '開啟'}背景輸入。${INPUT_TOGGLE_TAKES_EFFECT}`);
     } catch (err) {
       setMsg(`切換失敗：${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -54,19 +59,20 @@ export function WineInputMode({
       {input?.fallback ? (
         <div className="muted" data-testid="wine-input-fallback">{`代理不可用，目前改用舊送法：${input.fallback}`}</div>
       ) : null}
-      <label>
-        <input
-          type="checkbox"
-          data-testid="wine-input-toggle"
-          checked={wanted}
-          disabled={blocked !== null}
-          onChange={() => void onToggle()}
-        />
-        {' 背景輸入（代理 DLL）'}
-      </label>
-      <div className="muted" data-testid="wine-input-hint">
-        {blocked ?? `目前設定：${wanted ? '開' : '關'}。${INPUT_TOGGLE_TAKES_EFFECT}`}
+      <div data-testid="wine-input-default" data-on={wanted ? '1' : '0'}>
+        {wanted ? INPUT_DEFAULT_ON_TEXT : INPUT_OFF_TEXT}
       </div>
+      <button
+        type="button"
+        data-testid="wine-input-toggle"
+        aria-pressed={wanted}
+        disabled={blocked !== null}
+        onClick={() => void onToggle()}
+      >
+        {wanted ? INPUT_TOGGLE_OFF_LABEL : INPUT_TOGGLE_ON_LABEL}
+      </button>
+      <div className="muted" data-testid="wine-input-passthrough">{INPUT_PASSTHROUGH_NOTE}</div>
+      {blocked ? <div className="muted" data-testid="wine-input-hint">{blocked}</div> : null}
       {msg && <div className="muted" data-testid="wine-input-msg">{msg}</div>}
     </div>
   );

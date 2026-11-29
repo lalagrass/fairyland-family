@@ -38,3 +38,10 @@ export function describeVariant(v: string | null | undefined): string {
   if (v === 'default' || v === '-') return '視窗訊息';
   return v ? `視窗訊息（${v}）` : '—';
 }
+
+/** 預設開啟背景輸入（fairyland 的 launch.conf input=proxy 為預設）；代理平常直通玩家自己的滑鼠鍵盤，只有練功任務執行時才注入。 */
+export const INPUT_DEFAULT_ON_TEXT = '背景輸入預設開啟';
+export const INPUT_OFF_TEXT = '背景輸入已關閉（下次啟動生效）';
+export const INPUT_TOGGLE_OFF_LABEL = '關閉背景輸入（下次啟動生效）';
+export const INPUT_TOGGLE_ON_LABEL = '開啟背景輸入（下次啟動生效）';
+export const INPUT_PASSTHROUGH_NOTE = '代理平常是直通：你自己的滑鼠與鍵盤照常操作，只有背景練功任務執行時才會代送輸入，停止後立刻恢復直通。';
