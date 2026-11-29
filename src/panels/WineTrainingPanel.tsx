@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { WineDiagnosticsBar } from './WineDiagnosticsBar';
 import { WineInputSelfTest } from './WineInputSelfTest';
 import { WineInputMode } from './WineInputMode';
+import { WineMemscan } from './WineMemscan';
 import { getNotificationPermission, notificationsEnabled, notifyWhenHidden } from '../notify';
 import {
   DEFAULT_BRIDGE_URL,
@@ -610,6 +611,7 @@ export function WineTrainingPanel({
         <div className="muted" data-testid="wine-start-hint">{startBlockedReason(connected, connecting, isRunning)}</div>
       )}
       <WineInputMode client={client} snap={snap} connected={connected} running={isRunning} />
+      <WineMemscan client={client} snap={snap} connected={connected} running={isRunning} />
       <WineInputSelfTest client={client} snap={snap} connected={connected} running={isRunning} />
 
       <div className="wine-config-form" data-testid="wine-config-form">
