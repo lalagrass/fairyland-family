@@ -1,4 +1,5 @@
 /** F20 (#95): plain-text diagnostic report built from the bridge /status snapshot (read-only). */
+import { describeInputMode, describeStateSource } from './inputMode';
 import { formatWineEventLine, formatWineStopReason, type WineBridgeSnapshot } from './wineBridgeClient';
 
 const val = (v: unknown): string => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -47,6 +48,15 @@ export function buildDiagnosticReport(snap: WineBridgeSnapshot, now: number = Da
   else if (stt.state === 'running') L.push(`測試中（${stt.current ?? '…'}）`);
   else L.push(stt.report?.text ?? '（沒有報告）');
   L.push(`目前點擊送法 inputDelivery：${val((st.config as { inputDelivery?: string } | undefined)?.inputDelivery)}`);
+  L.push('');
+  L.push('== 輸入 input ==');
+  const im = describeInputMode(st.input);
+  L.push(`代理 DLL：${im.label}`);
+  L.push(`DLL 版本：${val(st.input?.dllVersion)}／模式：${val(st.input?.mode)}／點擊送法 variant：${val(st.input?.variant)}`);
+  L.push(`launch.conf input=：${val(st.input?.setting)}（下次從官網啟動生效）`);
+  L.push(`退回舊送法原因：${val(st.input?.fallback)}`);
+  L.push(`狀態來源：${describeStateSource(st.state?.source)}`);
+  L.push(`input：${st.input ? JSON.stringify(st.input) : '—（橋接沒有 /status.input）'}`);
   L.push('');
   L.push('== 數字 ==');
   L.push(`往返 ${st.roundTrips}／遭遇 ${st.encounters}／回合 ${st.turns}／動作 ${st.actionsSent}／tick ${st.ticks}`);
