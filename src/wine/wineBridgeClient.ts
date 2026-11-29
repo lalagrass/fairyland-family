@@ -146,7 +146,31 @@ export interface WineBridgeStatus {
   configStore?: { path: string; loaded: boolean; savedAt: number | null; error: string | null; migratedFrom?: number | null } | null;
   /** #210：輸入自我測試進度與報告（橋接較舊時沒有此欄位）。 */
   inputSelfTest?: WineInputSelfTestStatus | null;
+  /** F21：代理 DLL 輸入模式（橋接較舊時沒有此欄位）。 */
+  input?: WineInputStatus | null;
+  /** WI2：遊戲狀態來源（選填；沒有此欄位就不顯示）。 */
+  state?: { source?: string | null } | null;
 }
+
+/** F21：橋接 `/status.input`（代理 DLL 輸入模式）。舊橋接沒有此欄位；全部欄位都當選填，缺的顯示「未知」。 */
+export interface WineInputStatus {
+  /** 橋接的點擊送法：proxy＝走代理 DLL，default＝舊的視窗訊息。 */
+  variant?: string | null;
+  installed?: boolean | null;
+  proxyConnected?: boolean | null;
+  /** DLL 目前模式（bot／passthrough），連不上是 null。 */
+  mode?: string | null;
+  dllVersion?: string | null;
+  /** 代理連不上時橋接改用舊送法的原因。 */
+  fallback?: string | null;
+  /** launch.conf 的 input=（下次啟動生效）。 */
+  setting?: 'off' | 'proxy' | null;
+  /** 橋接支援 POST /input_setting。沒有這個欄位＝舊橋接，開關要停用。 */
+  settable?: boolean | null;
+}
+
+/** WI2：狀態來源（選填；橋接未提供就不顯示）。 */
+export type WineStateSource = 'memory' | 'ocr';
 
 export interface WineInputSelfTestAttempt {
   id: string;
@@ -784,6 +808,21 @@ export class WineBridgeClient {
       this.notePostError(err);
       throw err;
     }
+  }
+
+  /** F21：寫入 launch.conf 的 input=（off／proxy），下次從官網啟動才生效。橋接沒有此端點時丟錯。 */
+  async setInputMode(input: 'off' | 'proxy'): Promise<WineInputStatus | null> {
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) {
+      const err = new Error('僅允許本機 loopback 位址');
+      this.emit({ error: err.message });
+      throw err;
+    }
+    const res = await this.requestJson<{ status?: WineInputStatus }>(url, 'POST', '/input_setting', { input });
+    const prev = this.snapshot.status;
+    const next = res.status && typeof res.status === 'object' ? res.status : null;
+    if (prev) this.applyStatus({ ...prev, input: { ...(prev.input ?? {}), ...(next ?? {}), setting: input } });
+    return next;
   }
 
   async stop(reason = 'manual_stop'): Promise<WineBridgeStatus> {

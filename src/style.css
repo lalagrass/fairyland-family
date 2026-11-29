@@ -619,5 +619,7 @@ select { background: #10141a; color: var(--fg); border: 1px solid var(--line); b
 .wine-roster-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .wine-stop-banner { background: var(--warn); color: #000; font-weight: 700; padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; overflow-wrap: anywhere; }
 .wine-diag { margin: 6px 0; max-width: 100%; }
+.wine-input-mode { margin: 8px 0; overflow-wrap: anywhere; }
+.wine-input-mode label { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; }
 .wine-diag-text { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; font-size: 12px; }
 .wine-battle-report { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; margin: 4px 0; font-size: 12px; }
