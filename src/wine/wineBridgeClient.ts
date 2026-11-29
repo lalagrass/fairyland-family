@@ -488,6 +488,20 @@ export const WINE_STOP_REASON_LABELS: Record<string, string> = {
   unexpected_result: '沒有戰鬥卻出現結算畫面',
   no_available_action: '沒有可用的戰鬥動作',
   defeat: '戰敗停機',
+  max_battles_reached: '已達設定的練功場數',
+  time_limit: '已達時間上限',
+  max_ticks: '已達最大執行步數',
+  user_stopped: '手動停止',
+  battle_timeout: '單場戰鬥逾時',
+  result_not_closed: '結算視窗關不掉',
+  command_not_accepted: '戰鬥指令點了沒反應',
+  unknown_map: '地圖無法辨識',
+  unknown_position: '角色位置讀不到',
+  wrong_map: '跑到不是設定的地圖',
+  invalid_time: '畫面時間異常',
+  unknown_frame: '畫面無法辨識',
+  unknown_outcome: '結算畫面無法判斷勝負',
+  end_of_replay: '測試影格結束',
 };
 
 export function formatWineStopReason(reason: string | null | undefined): string {
