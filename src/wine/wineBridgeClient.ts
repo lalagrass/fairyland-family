@@ -2,6 +2,7 @@
 import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
+import type { WineAcceptanceStatus } from './acceptance';
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
 
 export type { WalkToCommand, WineNavStatus };
@@ -155,6 +156,8 @@ export interface WineBridgeStatus {
   state?: WineStateStatus | null;
   /** F22：自動找記憶體位址進度（選填；舊橋接沒有）。 */
   memscan?: WineMemscanStatus | null;
+  /** F23：實機一鍵驗收進度（選填；舊橋接沒有）。 */
+  acceptance?: WineAcceptanceStatus | null;
 }
 
 /** WI2：`/status.state`（選填）。 */
@@ -937,6 +940,26 @@ export class WineBridgeClient {
       const prev = this.snapshot.status;
       if (prev && ms && typeof ms === 'object') this.applyStatus({ ...prev, memscan: ms });
       return ms;
+    } catch (err) {
+      this.notePostError(err);
+      throw err;
+    }
+  }
+
+  /** F23：`POST /acceptance`（橋接只收 loopback、同時只跑一個）。停止沿用既有 `stop()`（`/stop`）。 */
+  async acceptanceStart(): Promise<WineAcceptanceStatus | null> {
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) {
+      const err = new Error('僅允許本機 loopback 位址');
+      this.emit({ error: err.message });
+      throw err;
+    }
+    try {
+      const res = await this.requestJson<{ acceptance?: WineAcceptanceStatus }>(url, 'POST', '/acceptance', {});
+      const a = (res.acceptance ?? null) as WineAcceptanceStatus | null;
+      const prev = this.snapshot.status;
+      if (prev && a && typeof a === 'object') this.applyStatus({ ...prev, acceptance: a });
+      return a;
     } catch (err) {
       this.notePostError(err);
       throw err;

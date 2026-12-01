@@ -3,6 +3,8 @@ import { WineDiagnosticsBar } from './WineDiagnosticsBar';
 import { WineInputSelfTest } from './WineInputSelfTest';
 import { WineInputMode } from './WineInputMode';
 import { WineMemscan } from './WineMemscan';
+import { WineAcceptance } from './WineAcceptance';
+import { acceptanceRunning } from '../wine/acceptance';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -628,7 +630,7 @@ export function WineTrainingPanel({
           type="button"
           className="item wine-start-btn"
           data-testid="wine-start-btn"
-          disabled={!connected || isRunning || busy}
+          disabled={!connected || isRunning || busy || acceptanceRunning(st?.acceptance)}
           onClick={() => void handleStart()}
         >
           一鍵開始背景練功
@@ -647,7 +649,8 @@ export function WineTrainingPanel({
         <div className="muted" data-testid="wine-start-hint">{startBlockedReason(connected, connecting, isRunning)}</div>
       )}
       <WineInputMode client={client} snap={snap} connected={connected} running={isRunning} />
-      <WineMemscan client={client} snap={snap} connected={connected} running={isRunning} />
+      <WineMemscan client={client} snap={snap} connected={connected} running={isRunning || acceptanceRunning(st?.acceptance)} />
+      <WineAcceptance client={client} snap={snap} connected={connected} running={isRunning} />
       <WineInputSelfTest client={client} snap={snap} connected={connected} running={isRunning} />
 
       <div className="wine-config-form" data-testid="wine-config-form">
