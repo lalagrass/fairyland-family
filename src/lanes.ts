@@ -58,6 +58,8 @@ export interface LaneDeps {
   questHeldElsewhere(questId: number, characterId: string): string | null;
   /** 該角色目前是否有背景工作佇列（採集／製作）正在執行。 */
   queueActive?(characterId: string): boolean;
+  /** F24：例外規則停機，停掉這位角色的自動化並通知。 */
+  halt?(characterId: string, reason: string): void;
 }
 
 export class CharacterLane {
@@ -102,7 +104,8 @@ export class CharacterLane {
       },
     });
     // 通道的戰鬥策略不存檔（存檔的是視角角色的策略）；任務鏈開始時會依任務設定攻擊或捕捉。
-    this.battler = new AutoBattler(base, null, () => deps.strategyFor(id).skillPolicy);
+    this.battler = new AutoBattler({ ...base, halt: reason => deps.halt?.(id, reason) }, null,
+      () => deps.strategyFor(id).skillPolicy, () => deps.strategyFor(id).battlePolicy);
     this.quest = new QuestBehaviorModule({
       ...ctx,
       navigator: this.navigator,

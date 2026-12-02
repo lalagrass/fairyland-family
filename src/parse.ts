@@ -201,9 +201,9 @@ export function parseInput(text: string, snap: SceneSnapshot | null, ctx: ParseC
       return cmd({ type: 'BATTLE_ACTION', ...(ctx.battleId ? { battleId: ctx.battleId } : {}), action: { kind: 'DEFEND' } }, '防禦');
 
     case '策略': case 'strategy': {
-      const map: Record<string, BattleStrategy> = { '手動': 'MANUAL', manual: 'MANUAL', '普通攻擊': 'ATTACK', '攻擊': 'ATTACK', attack: 'ATTACK', '逃跑': 'FLEE', flee: 'FLEE' };
+      const map: Record<string, BattleStrategy> = { '手動': 'MANUAL', manual: 'MANUAL', '普通攻擊': 'ATTACK', '攻擊': 'ATTACK', attack: 'ATTACK', '逃跑': 'FLEE', flee: 'FLEE', '防禦': 'DEFEND', defend: 'DEFEND', '強化循環': 'BUFF_ROTATION', '練技': 'SKILL_GRIND', '目標抓寵': 'CAPTURE_FILTER' };
       const s = map[rest.toLowerCase()];
-      return s ? { ok: true, action: { kind: 'STRATEGY', strategy: s, label: `戰鬥策略：${rest}` } } : fail('用法：策略 手動｜普通攻擊｜逃跑');
+      return s ? { ok: true, action: { kind: 'STRATEGY', strategy: s, label: `戰鬥策略：${rest}` } } : fail('用法：策略 手動｜普通攻擊｜逃跑｜防禦｜強化循環｜練技｜目標抓寵');
     }
 
     case '停止': case '取消': case '停止導航': case 'stop':

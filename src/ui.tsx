@@ -48,7 +48,7 @@ import { CharacterStats } from './panels/CharacterStats';
 import { ItemColumn } from './panels/ItemColumn';
 import { ItemMoveRoot } from './panels/ItemMoveRoot';
 import { PanelMark } from './panels/marks';
-import { InventoryRules, SkillPriorities } from './panels/TrainingPolicies';
+import { BattleModeSettings, InventoryRules, SkillPriorities } from './panels/TrainingPolicies';
 import { SkillPanel } from './panels/SkillPanel';
 import { DispatchPanel } from './panels/DispatchPanel';
 import type { LaneSummary } from './lanes';
@@ -1153,6 +1153,8 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             <Tabs.Content value="skills" forceMount className="workbench-pane">
               {viewedId && <SkillPriorities skills={state.staticData?.skills ?? []} policy={charConfig.skillPolicy}
                 save={skillPolicy => saveCharacterPolicy({ skillPolicy })} />}
+              {viewedId && <BattleModeSettings key={viewedId} skills={state.staticData?.skills ?? []} items={state.inventory}
+                policy={charConfig.battlePolicy} save={battlePolicy => saveCharacterPolicy({ battlePolicy })} />}
               <SkillPanel skills={state.staticData?.skills ?? []} workSkills={c?.workSkills}
                 points={snap?.gatherPoints.points} characterName={c?.name ?? viewedId} />
             </Tabs.Content>

@@ -1,4 +1,5 @@
-import type { BattleStrategy } from '../battler';
+import { isBattleStrategy, type BattleStrategy } from '../battler';
+import { battlePolicy, type BattlePolicy } from './battlePolicy';
 
 export type BagFullPolicy = 'STOP' | 'NOTIFY' | 'SELL';
 
@@ -43,6 +44,7 @@ function skillPolicy(raw: Partial<SkillPolicy>): SkillPolicy {
 export interface CharacterStrategyConfig {
   inventoryPolicy?: InventoryPolicy;
   skillPolicy?: SkillPolicy;
+  battlePolicy?: BattlePolicy;
   battleStrategy: BattleStrategy;
   /** HP 低於此百分比（0..90，0=關閉）時自動傾向撤退／逃跑。 */
   lowHpRetreatPct: number;
@@ -87,6 +89,8 @@ export class CharacterStrategyStore {
         this.map.set(id, {
           ...DEFAULT_CHARACTER_STRATEGY, ...cfg,
           inventoryPolicy: inventoryPolicy(cfg.inventoryPolicy ?? {}), skillPolicy: skillPolicy(cfg.skillPolicy ?? {}),
+          battlePolicy: battlePolicy(cfg.battlePolicy),
+          battleStrategy: isBattleStrategy(cfg.battleStrategy) ? cfg.battleStrategy : DEFAULT_CHARACTER_STRATEGY.battleStrategy,
         });
       }
     } catch {
@@ -119,6 +123,7 @@ export class CharacterStrategyStore {
     const next: CharacterStrategyConfig = {
       inventoryPolicy: inventoryPolicy(patch.inventoryPolicy ?? current.inventoryPolicy ?? {}),
       skillPolicy: skillPolicy(patch.skillPolicy ?? current.skillPolicy ?? {}),
+      battlePolicy: battlePolicy(patch.battlePolicy ?? current.battlePolicy),
       battleStrategy: patch.battleStrategy ?? current.battleStrategy,
       lowHpRetreatPct: Math.max(0, Math.min(90, Math.round(patch.lowHpRetreatPct ?? current.lowHpRetreatPct))),
       bagFullPolicy: patch.bagFullPolicy ?? current.bagFullPolicy,

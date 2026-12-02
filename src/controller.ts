@@ -27,7 +27,7 @@ import { Directory } from './directory';
 import { CharacterDispatcher, DispatchStore, type DispatchRecap, type DispatchRecord, type DispatchStop, type GatherSpec } from './dispatch';
 import { CharacterLane, LANE_SNAPSHOT_REFRESH_MS, type LaneSummary } from './lanes';
 import { AutoNavigator, type NavStatus } from './navigator';
-import { WorkNotifier, type NotificationAdapter } from './notify';
+import { WorkNotifier, type NotificationAdapter, notifyWhenHidden } from './notify';
 import { parseInput, type UiAction } from './parse';
 import { RecapTracker, type WelcomeRecapSummary } from './dv7_recap';
 import { WorkQueue, type QueueHost, type QueueStatus } from './queue';
@@ -147,7 +147,12 @@ export class FamilyController {
         }
       },
     });
-    this.battler = new AutoBattler(host, opts.storage ?? null, () => this.strategyStore.get(this.state.characterId).skillPolicy);
+    this.battler = new AutoBattler(
+      { ...host, halt: reason => this.haltCharacter(this.state.characterId, reason) },
+      opts.storage ?? null,
+      () => this.strategyStore.get(this.state.characterId).skillPolicy,
+      () => this.strategyStore.get(this.state.characterId).battlePolicy,
+    );
     const self = this;
     this.queue = new WorkQueue(
       this.makeQueueHost(() => self.primaryCharacterId ?? self.state.characterId ?? undefined),
@@ -281,6 +286,24 @@ export class FamilyController {
     return this.state.members.find(m => m.characterId === id)?.name ?? id;
   }
 
+  /** F24：例外規則停機。停掉這位角色的派工、任務、導航與工作佇列，並依通知設定送桌面通知。 */
+  private haltCharacter(characterId: string | null, reason: string): void {
+    if (characterId) {
+      this.pendingLaneQuests.delete(characterId);
+      this.dispatcher.stop(characterId, 'RULE_STOP', reason);
+      this.lanes.get(characterId)?.stop(reason);
+      this.queues.get(characterId)?.stop('USER_STOPPED', reason);
+    }
+    if (characterId === this.state.characterId) {
+      this.questChain.stop(reason);
+      this.questModule.stop(reason);
+      this.navigator.cancel();
+      if (!characterId || !this.queues.has(characterId)) this.queue.stop('USER_STOPPED', reason);
+    }
+    const who = characterId ? this.memberName(characterId) : '角色';
+    notifyWhenHidden('童話家族：戰鬥停機', `${who}：${reason}`, this.opts.notification);
+  }
+
   /** F8：取得（必要時建立）這位角色的派工通道。 */
   private laneFor(id: string): CharacterLane {
     let lane = this.lanes.get(id);
@@ -303,6 +326,7 @@ export class FamilyController {
         staticData: () => this.state.staticData,
         questHeldElsewhere: (questId, cid) => this.questHolder(questId, cid),
         queueActive: cid => Boolean(this.queues.get(cid)?.isActive()),
+        halt: (cid, reason) => this.haltCharacter(cid, reason),
       });
       // 視角角色的畫面狀態就是它自己的快照：直接拿來當起點，不用再等一份。
       if (id === this.state.characterId && this.state.snapshot) lane.state = { ...this.state, pending: {}, inflight: {} };

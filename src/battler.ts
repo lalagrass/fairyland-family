@@ -1,12 +1,16 @@
-import { isCommandResultMessage, isEventMessage, type BattleEnemyState, type PluginCommand, type PluginMessage } from './protocol/index';
+import { isCommandResultMessage, isEventMessage, type BattleActionSpec, type BattleEnemyState, type PluginCommand, type PluginMessage, type StaticSkillSummary } from './protocol/index';
+import { DEFAULT_BATTLE_POLICY, matchRule, type BattlePolicy } from './automation/battlePolicy';
 import type { SkillPolicy } from './automation/strategyStore';
 import type { FamilyState } from './state';
 
 /** 自動戰鬥策略：手動＝外掛什麼都不做（預設），由人在面板或文字輸入操作。 */
-export type BattleStrategy = 'MANUAL' | 'ATTACK' | 'FLEE';
+export type BattleStrategy = 'MANUAL' | 'ATTACK' | 'FLEE' | 'DEFEND' | 'BUFF_ROTATION' | 'SKILL_GRIND' | 'CAPTURE_FILTER';
 export const STRATEGIES: ReadonlyArray<{ id: BattleStrategy; label: string }> = [
   { id: 'MANUAL', label: '手動' }, { id: 'ATTACK', label: '普通攻擊' }, { id: 'FLEE', label: '逃跑' },
+  { id: 'DEFEND', label: '防禦' }, { id: 'BUFF_ROTATION', label: '強化循環' },
+  { id: 'SKILL_GRIND', label: '練技' }, { id: 'CAPTURE_FILTER', label: '目標抓寵' },
 ];
+export const isBattleStrategy = (v: unknown): v is BattleStrategy => STRATEGIES.some(s => s.id === v);
 export const strategyLabel = (s: BattleStrategy) => STRATEGIES.find(x => x.id === s)?.label ?? s;
 
 interface KvStorage { getItem(k: string): string | null; setItem(k: string, v: string): void }
@@ -18,6 +22,8 @@ export interface BattlerHost {
   log(text: string, level?: 'info' | 'warn' | 'error'): void;
   after(ms: number, fn: () => void): unknown;
   onChange(): void;
+  /** 例外規則停機：停掉這位角色的其他自動化並通知使用者。 */
+  halt?(reason: string): void;
 }
 
 export const skillKey = (s: { kind: string; id: number }) => `${s.kind}:${s.id}`;
@@ -36,6 +42,8 @@ export interface CaptureTurnOverride extends HealFields {
   mode: 'CAPTURE';
   sealStoneId: number;
   captureBelowHpRatio: number;
+  /** 有給時只收服這些名稱的怪：沒有目標就逃跑，先清其他敵人，只剩目標時依血量壓血／封印。 */
+  targetNames?: readonly string[];
 }
 
 export interface HealTurnOverride extends HealFields {
@@ -55,20 +63,26 @@ export class AutoBattler {
   private strategy: BattleStrategy = 'MANUAL';
   private turnOverride: TurnOverride | null = null;
   private done = new Set<string>();
+  private haltedBattle: number | null = null;
+  private warned = new Set<string>();
   private mine = new Map<string, { kind: 'TURN' | 'RESULT'; key: string; battleId: number; round: number; tries: number; outcome?: 'WIN' | 'LOSE' }>();
 
   constructor(
     private host: BattlerHost,
     private storage: KvStorage | null = null,
     private skillPolicy?: () => SkillPolicy | undefined,
+    private battlePolicy?: () => BattlePolicy | undefined,
   ) {
     try {
       const v = storage?.getItem(KEY);
-      if (v === 'ATTACK' || v === 'FLEE' || v === 'MANUAL') this.strategy = v;
+      if (isBattleStrategy(v)) this.strategy = v;
     } catch { /* 沿用預設 */ }
   }
 
   getStrategy(): BattleStrategy { return this.strategy; }
+
+  /** 這一場是否已由例外規則停機。 */
+  isHalted(battleId: number): boolean { return this.haltedBattle === battleId; }
 
   setTurnOverride(override: TurnOverride | null): void {
     this.turnOverride = override;
@@ -114,49 +128,134 @@ export class AutoBattler {
     const b = this.host.state().battle;
     if (!b || b.battleId !== battleId) return;
     this.done.add(key);
-    let cmd: PluginCommand;
-    let label: string;
-    let expect: string | undefined;
-    const override = this.turnOverride;
-    const capture = override?.mode === 'CAPTURE' ? override : null;
-    const target = this.pickTarget(b.enemyStates, capture !== null);
-    const hpRatio = target && target.maxHp > 0 ? target.hp / target.maxHp : 1;
+    const state = this.host.state();
+    const modes = this.battlePolicy?.() ?? DEFAULT_BATTLE_POLICY;
+    const living = b.enemyStates.filter(e => !e.isDead && e.hp > 0);
     const self = b.player;
     const selfRatio = self && self.maxHp > 0 ? self.hp / self.maxHp : 1;
-    const hurt = override?.healBelowHpRatio !== undefined && selfRatio <= override.healBelowHpRatio;
-    if (override?.healItemId !== undefined && hurt) {
-      cmd = { type: 'BATTLE_ACTION', battleId, action: { kind: 'ITEM', itemId: override.healItemId } };
-      label = `自動戰鬥：使用恢復道具（第 ${round} 回合）`;
-      expect = 'TURN_SUBMITTED';
-    } else if (this.strategy === 'FLEE') {
-      cmd = { type: 'BATTLE_FLEE', battleId }; label = `自動戰鬥：逃跑（第 ${round} 回合）`; expect = 'FLED';
-    } else if (capture && target && (hpRatio <= capture.captureBelowHpRatio || hurt)) {
-      cmd = {
-        type: 'BATTLE_ACTION',
-        battleId,
-        action: { kind: 'CAPTURE', targetSlot: target.slot, sealStoneId: capture.sealStoneId },
-      };
-      label = `自動戰鬥：捕捉 ${target.name}（第 ${round} 回合）`;
-      expect = 'TURN_SUBMITTED';
-    } else {
-      const state = this.host.state();
-      const policy = this.skillPolicy?.();
-      const skills = state.staticData?.skills ?? [];
-      const heal = policy && self && selfRatio * 100 < policy.healThreshold;
-      const priority = [heal ? policy?.heal : null, policy?.attack];
-      const skill = priority.map((key, index) => skills.find(s => skillKey(s) === key && isAllySkill(s) === (index === 0)))
-        .find(s => s && (s.mpCost === 0 || (self?.mp ?? state.character?.mp ?? -1) >= s.mpCost)
-          && (s.reqLevel == null || (state.character?.level ?? 0) >= s.reqLevel));
-      const action = skill?.kind === 'SKILL' ? { kind: 'SKILL' as const, skillId: skill.id }
-        : skill?.kind === 'SPELL' ? { kind: 'SPELL' as const, spellId: skill.id }
-        : { kind: 'ATTACK' as const };
-      cmd = { type: 'BATTLE_ACTION', battleId, action: { ...action, ...(target && !(skill && isAllySkill(skill)) ? { targetSlot: target.slot } : {}) } };
-      label = `自動戰鬥：${skill?.name ?? '攻擊'}（第 ${round} 回合）`;
-      expect = 'TURN_SUBMITTED';
+    const mp = self?.mp ?? state.character?.mp;
+
+    const rule = matchRule(modes.rules, living.map(e => e.name));
+    if (rule?.action === 'STOP') {
+      this.halt(battleId, `例外規則「${rule.name || `敵人 ${rule.minEnemies} 隻以上`}」：停機，請手動處理`);
+      return;
     }
-    const id = this.host.send(cmd, label, expect);
+
+    let override = this.turnOverride;
+    if (this.strategy === 'CAPTURE_FILTER' && !rule) {
+      const { targets, sealItemId, hpPct } = modes.capture;
+      if (targets.length === 0) {
+        this.warnOnce('NO_TARGETS', '目標抓寵：還沒設定目標怪名單，這場請手動處理');
+        this.done.delete(key);
+        return;
+      }
+      override = { mode: 'CAPTURE', targetNames: targets, sealStoneId: sealItemId ?? -1, captureBelowHpRatio: hpPct / 100 };
+    }
+    const capture = override?.mode === 'CAPTURE' ? override : null;
+    const names = capture?.targetNames;
+    const wanted = names ? living.filter(e => names.includes(e.name)) : [];
+    const others = names ? living.filter(e => !names.includes(e.name)) : [];
+    const target = names
+      ? (others[0] ?? this.pickTarget(wanted, true))
+      : this.pickTarget(b.enemyStates, capture !== null);
+    const hpRatio = target && target.maxHp > 0 ? target.hp / target.maxHp : 1;
+    const hurt = override?.healBelowHpRatio !== undefined && selfRatio <= override.healBelowHpRatio;
+
+    let cmd: PluginCommand;
+    let label: string;
+    let expect: string | undefined = 'TURN_SUBMITTED';
+    const act = (action: BattleActionSpec, what: string) => {
+      cmd = { type: 'BATTLE_ACTION', battleId, action };
+      label = `自動戰鬥：${what}（第 ${round} 回合）`;
+    };
+    const defend = () => act({ kind: 'DEFEND' }, '防禦');
+    const flee = () => {
+      cmd = { type: 'BATTLE_FLEE', battleId }; label = `自動戰鬥：逃跑（第 ${round} 回合）`; expect = 'FLED';
+    };
+    const basic = () => act({ kind: 'ATTACK', ...(target ? { targetSlot: target.slot } : {}) }, '攻擊');
+    const policy = this.skillPolicy?.();
+    const skills = state.staticData?.skills ?? [];
+    const usable = (k: string | null | undefined) => skills.find(s => skillKey(s) === k
+      && (s.mpCost === 0 || (mp ?? -1) >= s.mpCost)
+      && (s.reqLevel == null || (state.character?.level ?? 0) >= s.reqLevel));
+    const cast = (s: StaticSkillSummary) => act({
+      ...(s.kind === 'SKILL' ? { kind: 'SKILL' as const, skillId: s.id } : { kind: 'SPELL' as const, spellId: s.id }),
+      ...(target && !isAllySkill(s) ? { targetSlot: target.slot } : {}),
+    }, s.name);
+    const heal = policy && self && selfRatio * 100 < policy.healThreshold
+      ? usable(policy.heal) : undefined;
+    const healSkill = heal && isAllySkill(heal) ? heal : undefined;
+    /** 主攻：低血輔助優先，再用主攻技能，最後普攻。singleOnly 時不用多目標技能。 */
+    const attack = (singleOnly = false) => {
+      if (healSkill) return cast(healSkill);
+      const main = usable(policy?.attack);
+      if (main && !isAllySkill(main) && !(singleOnly && (main.maxTargets ?? 1) > 1)) cast(main);
+      else basic();
+    };
+
+    if (override?.healItemId !== undefined && hurt) {
+      act({ kind: 'ITEM', itemId: override.healItemId }, '使用恢復道具');
+      label = `自動戰鬥：使用恢復道具（第 ${round} 回合）`;
+    } else if (rule) {
+      // 不可逃跑的場次改為防禦。
+      if (rule.action === 'FLEE' && b.canFlee) flee(); else defend();
+    } else if (this.strategy === 'FLEE') {
+      flee();
+    } else if (this.strategy === 'DEFEND') {
+      defend();
+    } else if (names) {
+      if (wanted.length === 0) {
+        if (b.canFlee) flee(); else attack();
+      } else if (others.length > 0) {
+        // 場上還有目標怪：多目標技能可能誤殺，只用單體。
+        attack(true);
+      } else if (healSkill) {
+        cast(healSkill);
+      } else if (target && hpRatio <= capture!.captureBelowHpRatio) {
+        if (!state.inventory.some(it => it.itemId === capture!.sealStoneId && it.count > 0)) {
+          this.halt(battleId, '目標抓寵：沒有可用的封印石，停機請手動處理');
+          return;
+        }
+        act({ kind: 'CAPTURE', targetSlot: target.slot, sealStoneId: capture!.sealStoneId }, `捕捉 ${target.name}`);
+      } else {
+        basic(); // 壓血一律普攻，避免主攻技能直接打死目標。
+      }
+    } else if (capture && target && (hpRatio <= capture.captureBelowHpRatio || hurt)) {
+      act({ kind: 'CAPTURE', targetSlot: target.slot, sealStoneId: capture.sealStoneId }, `捕捉 ${target.name}`);
+    } else if (this.strategy === 'BUFF_ROTATION') {
+      const { buff, everyRounds, openWithDefend } = modes.rotation;
+      const first = round <= 1;
+      const due = first || (everyRounds > 0 && (round - 1) % everyRounds === 0);
+      const skill = due ? usable(buff) : undefined;
+      if (healSkill) cast(healSkill);
+      else if (first && openWithDefend) defend();
+      else if (skill && isAllySkill(skill)) cast(skill);
+      else attack();
+    } else if (this.strategy === 'SKILL_GRIND') {
+      const { skill: key, mpFloor } = modes.grind;
+      const skill = living.length === 1 && mp != null && mp > mpFloor ? usable(key) : undefined;
+      if (!healSkill && skill) cast(skill); else attack();
+    } else {
+      attack();
+    }
+
+    const id = this.host.send(cmd!, label!, expect);
     if (id) this.mine.set(id, { kind: 'TURN', key, battleId, round, tries });
     else this.done.delete(key);
+  }
+
+  private warnOnce(key: string, text: string): void {
+    if (this.warned.has(key)) return;
+    this.warned.add(key);
+    this.host.log(text, 'warn');
+  }
+
+  /** 停機：這回合不送指令，先停其他自動化，再切回手動。 */
+  private halt(battleId: number, reason: string): void {
+    this.haltedBattle = battleId;
+    this.host.log(reason, 'warn');
+    this.host.halt?.(reason);
+    this.setStrategy('MANUAL');
   }
 
   /** 捕捉時打最接近可收服的那隻；一般攻擊仍打清單上的第一隻。 */
