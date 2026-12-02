@@ -5,6 +5,9 @@ import { WineInputMode } from './WineInputMode';
 import { WineMemscan } from './WineMemscan';
 import { WineAcceptance } from './WineAcceptance';
 import { acceptanceRunning } from '../wine/acceptance';
+import { WineMaintenanceSettings, WineMaintenanceStatusLine } from './WineMaintenanceSettings';
+import { MAINTENANCE_STEP_LABELS, bridgeSupportsMaintenance, maintenanceProblem } from '../wine/maintenanceSettings';
+import type { GatherLoopRunner } from '../wine/gatherLoop';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -58,6 +61,9 @@ const PHASE_LABELS: Record<string, string> = {
   paused: '暫停中',
   stopping: '停止中',
   stopped: '已停止',
+  summon_wait: '等召怪',
+  turn_pacing: '等回合出手',
+  ...Object.fromEntries(Object.entries(MAINTENANCE_STEP_LABELS).map(([k, v]) => [`maintenance_hold_${k}`, `維護暫停：${v}`])),
 };
 
 function formatLaunchWindow(launch: WineLaunchStatus | null | undefined): string {
@@ -108,7 +114,10 @@ export function WineTrainingPanel({
   client,
   active,
   autoConnect = false,
+  gatherRunner,
 }: {
+  /** F25：藥水耗盡後的自動補給由採集／補給循環執行。 */
+  gatherRunner?: GatherLoopRunner;
   client: WineBridgeClient;
   active: boolean;
   /** 開著面板會自動連線並每 3 秒重試，免去手動按「連線橋接」。以前連線成功過（本機有存設定）就直接連；第一次先靜默探測 127.0.0.1:4182，橋接有回應才連。 */
@@ -162,6 +171,10 @@ export function WineTrainingPanel({
   const schedule = settings.schedule ?? DEFAULT_WINE_SCHEDULE;
   const stats = trainingStats(connected ? st : null, nowMs);
   const validLoopback = isLoopbackBridgeUrl(urlInput);
+  const bridgeConfig = connected ? st?.config : undefined;
+  const configProblem = bridgeConfig ? maintenanceProblem(draft, bridgeConfig) : null;
+  const summonMode = bridgeSupportsMaintenance(bridgeConfig)
+    && (draft.encounterTrigger ?? st?.config.encounterTrigger) === 'summon_hotkey';
 
   useEffect(() => {
     if (!autoConnect || !active || connected || connecting || userDisconnected.current || !validLoopback) return;
@@ -460,6 +473,7 @@ export function WineTrainingPanel({
           <span>{`動作 ${st?.actionsSent ?? 0} 次`}</span>
         </div>
         <WineDiagnosticsBar snap={snap} />
+        <WineMaintenanceStatusLine status={connected ? st : null} />
         {stopReasonText && (
           <div className="wine-stop-reason" data-testid="wine-stop-reason">
             {`停機原因：${stopReasonText}`}
@@ -630,7 +644,7 @@ export function WineTrainingPanel({
           type="button"
           className="item wine-start-btn"
           data-testid="wine-start-btn"
-          disabled={!connected || isRunning || busy || acceptanceRunning(st?.acceptance)}
+          disabled={!connected || isRunning || busy || configProblem !== null || acceptanceRunning(st?.acceptance)}
           onClick={() => void handleStart()}
         >
           一鍵開始背景練功
@@ -648,6 +662,7 @@ export function WineTrainingPanel({
       {startBlockedReason(connected, connecting, isRunning) && (
         <div className="muted" data-testid="wine-start-hint">{startBlockedReason(connected, connecting, isRunning)}</div>
       )}
+      {configProblem && <div className="err" data-testid="wine-config-problem">{configProblem}</div>}
       <WineInputMode client={client} snap={snap} connected={connected} running={isRunning} />
       <WineMemscan client={client} snap={snap} connected={connected} running={isRunning || acceptanceRunning(st?.acceptance)} />
       <WineAcceptance client={client} snap={snap} connected={connected} running={isRunning} />
@@ -660,7 +675,7 @@ export function WineTrainingPanel({
             原地微移距離
             <input
               type="number" min={1} max={MAX_MICRO_DISTANCE}
-              data-testid="wine-micro-distance" value={microDistance}
+              data-testid="wine-micro-distance" value={microDistance} disabled={summonMode}
               onChange={e => patchSettings({ microDistance: clampInt(e.currentTarget.value, microDistance, 1, MAX_MICRO_DISTANCE) })}
             />
           </label>
@@ -668,6 +683,7 @@ export function WineTrainingPanel({
             type="button"
             className="item"
             data-testid="wine-preset-micro"
+            disabled={summonMode}
             onClick={() => patchDraft({ patrolA: [MICRO_PATROL_START_X, 300], patrolB: [MICRO_PATROL_START_X + microDistance, 300] })}
           >
             原地微移
@@ -676,7 +692,7 @@ export function WineTrainingPanel({
             type="button"
             className="item"
             data-testid="wine-apply-config"
-            disabled={!connected || busy}
+            disabled={!connected || busy || configProblem !== null}
             onClick={() => void handleApplyConfig()}
           >
             {dirty ? '套用策略 *' : '套用策略'}
@@ -691,6 +707,7 @@ export function WineTrainingPanel({
               min={0}
               max={800}
               data-testid="wine-patrol-ax"
+              disabled={summonMode}
               value={draft.patrolA[0]}
               onChange={e => patchDraft({ patrolA: [clampInt(e.currentTarget.value, draft.patrolA[0], 0, 800), draft.patrolA[1]] })}
             />
@@ -702,6 +719,7 @@ export function WineTrainingPanel({
               min={0}
               max={600}
               data-testid="wine-patrol-ay"
+              disabled={summonMode}
               value={draft.patrolA[1]}
               onChange={e => patchDraft({ patrolA: [draft.patrolA[0], clampInt(e.currentTarget.value, draft.patrolA[1], 0, 600)] })}
             />
@@ -713,6 +731,7 @@ export function WineTrainingPanel({
               min={0}
               max={800}
               data-testid="wine-patrol-bx"
+              disabled={summonMode}
               value={draft.patrolB[0]}
               onChange={e => patchDraft({ patrolB: [clampInt(e.currentTarget.value, draft.patrolB[0], 0, 800), draft.patrolB[1]] })}
             />
@@ -724,6 +743,7 @@ export function WineTrainingPanel({
               min={0}
               max={600}
               data-testid="wine-patrol-by"
+              disabled={summonMode}
               value={draft.patrolB[1]}
               onChange={e => patchDraft({ patrolB: [draft.patrolB[0], clampInt(e.currentTarget.value, draft.patrolB[1], 0, 600)] })}
             />
@@ -785,6 +805,29 @@ export function WineTrainingPanel({
             </select>
           </label>
           <label>
+            戰後待機補魔 (%)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              data-testid="wine-map-heal-mp"
+              value={draft.mapHealMpPct ?? 0}
+              onChange={e => patchDraft({ mapHealMpPct: clampInt(e.currentTarget.value, draft.mapHealMpPct ?? 0, 0, 100) })}
+            />
+          </label>
+          <label>
+            補魔熱鍵
+            <select
+              data-testid="wine-map-heal-mp-key"
+              value={draft.mapHealMpKey ?? 'F2'}
+              onChange={e => patchDraft({ mapHealMpKey: e.currentTarget.value as WineQuickKey })}
+            >
+              {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
+                <option key={k} value={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             低血停機 (%)
             <input
               type="number"
@@ -823,12 +866,15 @@ export function WineTrainingPanel({
               type="number"
               min={1}
               data-testid="wine-max-trips"
+              disabled={summonMode}
               value={draft.maxRoundTrips ?? ''}
               placeholder="不限"
               onChange={e => patchDraft({ maxRoundTrips: posIntOrNull(e.currentTarget.value) })}
             />
           </label>
         </div>
+
+        <WineMaintenanceSettings draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
 
         <div className="wine-window-row">
           <label>

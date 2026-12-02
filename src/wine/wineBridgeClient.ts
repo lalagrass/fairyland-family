@@ -3,6 +3,7 @@ import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
 import type { WineAcceptanceStatus } from './acceptance';
+import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
 
 export type { WalkToCommand, WineNavStatus };
@@ -12,7 +13,7 @@ export type WineQuickKey = 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6' | 'F7' | 'F8'
 export type WinePreferredAction = 'skill' | 'attack';
 export type BridgeConnState = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED';
 
-export interface WineBgConfig {
+export interface WineBgConfig extends WineMaintenanceConfig {
   patrolA: [number, number];
   patrolB: [number, number];
   hotkey: WineHotkey;
@@ -158,6 +159,8 @@ export interface WineBridgeStatus {
   memscan?: WineMemscanStatus | null;
   /** F23：實機一鍵驗收進度（選填；舊橋接沒有）。 */
   acceptance?: WineAcceptanceStatus | null;
+  /** F25：維護／召怪狀態（選填；沒跑過是 null，舊橋接沒有）。用 `parseMaintenanceStatus` 讀。 */
+  maintenance?: unknown;
 }
 
 /** WI2：`/status.state`（選填）。 */
@@ -381,6 +384,7 @@ function sanitizeConfig(raw: Partial<WineBgConfig> | null | undefined): WineBgCo
     base.maxRoundTrips = raw.maxRoundTrips === null ? null : Math.round(raw.maxRoundTrips);
   }
   if (typeof raw.windowTitle === 'string') base.windowTitle = raw.windowTitle;
+  Object.assign(base, pickMaintenanceConfig(raw));
   // CGWindow identifiers can be reassigned after the game restarts. Restore selection by title.
   return base;
 }
@@ -505,6 +509,10 @@ export const WINE_STOP_REASON_LABELS: Record<string, string> = {
   unknown_frame: '畫面無法辨識',
   unknown_outcome: '結算畫面無法判斷勝負',
   end_of_replay: '測試影格結束',
+  potion_dry_hp: '補血藥用完（補血連續無效）停機',
+  potion_dry_mp: '補魔藥用完（補魔連續無效）停機',
+  maintenance_timeout: '戰前維護等太久，血魔仍未回到安全線',
+  defeated: '角色倒地停機',
 };
 
 export function formatWineStopReason(reason: string | null | undefined): string {
@@ -527,6 +535,10 @@ export function formatWineEventLine(ev: WineBridgeEvent): string {
     if (kind === 'map_heal') {
       return `${ts} 待機補${ev.action.stat === 'mp' ? '魔' : '血'}：熱鍵 ${String(ev.action.hotkey ?? '')}`;
     }
+    if (kind === 'food' || kind === 'rest' || kind === 'summon') {
+      const label = kind === 'food' ? '食物' : kind === 'rest' ? '休息／祈禱' : '召怪';
+      return `${ts} ${label}：熱鍵 ${String(ev.action.hotkey ?? '')}`;
+    }
     if (kind === 'click') {
       return `${ts} 點擊戰鬥目標 (${String(ev.action.x ?? '?')}, ${String(ev.action.y ?? '?')})`;
     }
@@ -534,6 +546,9 @@ export function formatWineEventLine(ev: WineBridgeEvent): string {
   }
   if (ev.type === 'stopped') {
     return `${ts} 停機：${formatWineStopReason(ev.reason)}（${ev.roundTrips ?? 0} 趟／${ev.encounters ?? 0} 戰／${ev.turns ?? 0} 回合）`;
+  }
+  if (ev.type === 'potion_dry') {
+    return `${ts} 戰鬥中判定${ev.stat === 'mp' ? '補魔' : '補血'}藥耗盡，打完這場後停機`;
   }
   if (ev.type === 'error') {
     return `${ts} 錯誤：${ev.error ?? '未知錯誤'}`;
@@ -865,12 +880,12 @@ export class WineBridgeClient {
   }
 
   async updateConfig(patch: Partial<WineBgConfig>): Promise<WineBridgeStatus> {
-    const st = await this.postAndApply('/config', withoutInputDelivery(patch));
+    const st = await this.postAndApply('/config', stripUnsupported(withoutInputDelivery(patch), this.snapshot.status?.config));
     return st;
   }
 
   async start(patch?: Partial<WineBgConfig>): Promise<WineBridgeStatus> {
-    const st = await this.postAndApply('/start', withoutInputDelivery(patch ?? {}));
+    const st = await this.postAndApply('/start', stripUnsupported(withoutInputDelivery(patch ?? {}), this.snapshot.status?.config));
     return st;
   }
 

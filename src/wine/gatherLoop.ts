@@ -30,9 +30,13 @@ export type GatherBagAction = 'return_home' | 'stop';
 
 export type WorkActivity = 'gather' | 'hunt';
 
+export type PotionDryAction = 'stop' | 'resupply';
+
 export interface GatherLoopConfig {
   /** `gather`：採集循環；`hunt`：練功時藥水不足或背包快滿就回村補給再回原地（F17）。 */
   activity: WorkActivity;
+  /** F25：練功以補血藥耗盡停機時，`resupply` 回村補給一次再回原地。 */
+  onPotionDry: PotionDryAction;
   /** F17：補給設定（沿用 F10 角色策略）。 */
   resupply: ResupplyConfig;
   resupplyTimeoutMs: number;
@@ -55,6 +59,7 @@ export interface GatherLoopConfig {
 
 export const DEFAULT_GATHER_CONFIG: GatherLoopConfig = {
   activity: 'gather',
+  onPotionDry: 'stop',
   resupply: { ...DEFAULT_RESUPPLY },
   resupplyTimeoutMs: 180_000,
   spot: null,
@@ -159,6 +164,8 @@ export interface GatherLoopState {
   origin: WorkPoint | null;
   /** F17：這趟回村的原因。 */
   trigger: 'potions' | 'bag' | null;
+  /** F25：這次循環已經因藥水耗盡自動補給過。 */
+  dryResupplied?: boolean;
 }
 
 export type GatherEffect =
@@ -393,7 +400,14 @@ export function stepGather(
         return { state: { ...s, commandIssued: true, sawWorking: false }, effects: [{ kind: 'hunt_start' }] };
       }
       if (obs.trainingRunning) s = { ...s, sawWorking: true };
-      if (s.sawWorking && !obs.trainingRunning) return stopped(s, obs.trainingStopReason || 'training_stopped', now);
+      if (s.sawWorking && !obs.trainingRunning) {
+        // F25：補血藥耗盡且使用者選了自動補給：有補給能力、有要買的東西、知道原地與商店，而且這次循環還沒用過。
+        if (obs.trainingStopReason === 'potion_dry_hp' && cfg.onPotionDry === 'resupply' && !s.dryResupplied
+          && obs.supply && buildResupplyPlan(cfg.resupply).buy.length > 0 && validPoint(obs.here) && validPoint(shop)) {
+          return { state: enter('to_home', { origin: { ...obs.here }, trigger: 'potions', dryResupplied: true }), effects: [] };
+        }
+        return stopped(s, obs.trainingStopReason || 'training_stopped', now);
+      }
       if (!s.sawWorking && elapsed >= SUPPLY_WAIT_IDLE_MS) return stopped(s, obs.trainingStopReason || 'training_stopped', now);
       // 戰鬥中不打斷，等回到地圖再判斷。
       if (obs.scene !== 'map') return { state: s, effects: [] };

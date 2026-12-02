@@ -45,6 +45,7 @@ export function sanitizeGatherConfig(raw: unknown): GatherLoopConfig {
     unloadBelowPct: num(r.unloadBelowPct, 0, 99, base.unloadBelowPct),
     activity: r.activity === 'hunt' ? 'hunt' : 'gather',
     resupply: sanitizeResupply(r.resupply),
+    onPotionDry: r.onPotionDry === 'resupply' ? 'resupply' : 'stop',
     maxMinutes: r.maxMinutes === null ? null : typeof r.maxMinutes === 'number' && r.maxMinutes > 0 ? r.maxMinutes : base.maxMinutes,
     maxCycles: r.maxCycles === null || r.maxCycles === undefined ? null : typeof r.maxCycles === 'number' && r.maxCycles >= 1 ? Math.round(r.maxCycles) : null,
   };
@@ -65,6 +66,10 @@ function browserStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+export function saveGatherConfig(config: GatherLoopConfig): void {
+  try { browserStorage()?.setItem(GATHER_CONFIG_STORAGE_KEY, JSON.stringify(config)); } catch { /* 儲存失敗就只留在記憶體 */ }
 }
 
 function PointRow({
@@ -139,7 +144,7 @@ export function WineGatherPanel({
   const patch = (p: Partial<GatherLoopConfig>) => {
     const next = sanitizeGatherConfig({ ...cfg, ...p });
     runner.setConfig(next);
-    try { browserStorage()?.setItem(GATHER_CONFIG_STORAGE_KEY, JSON.stringify(next)); } catch { /* 儲存失敗就只留在記憶體 */ }
+    saveGatherConfig(next);
   };
 
   const connected = bridge.connState === 'CONNECTED';
