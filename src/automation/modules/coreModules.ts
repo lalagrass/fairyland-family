@@ -48,7 +48,7 @@ export function createBattleModule(battler: AutoBattler): BehaviorModule {
       const p = msg.event.player;
       if (!p || p.maxHp <= 0) return;
       const hpPct = (p.hp / p.maxHp) * 100;
-      if (hpPct <= cfg.lowHpRetreatPct && battler.getStrategy() !== 'FLEE') {
+      if (hpPct <= cfg.lowHpRetreatPct && battler.getStrategy() !== 'FLEE' && !battler.isHalted(msg.event.battleId)) {
         battler.setStrategy('FLEE');
         ctx.log(`血量 ${Math.round(hpPct)}% ≤ 門檻 ${cfg.lowHpRetreatPct}%，自動切換為逃跑策略`, 'warn');
       }
