@@ -1343,7 +1343,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               })()}
             </Tabs.Content>
             <Tabs.Content value="wine" forceMount className="workbench-pane">
-              <WineTrainingPanel client={wineClient} active={workbenchTab === 'wine'} autoConnect />
+              <WineTrainingPanel client={wineClient} active={workbenchTab === 'wine'} autoConnect gatherRunner={gatherRunner} />
             </Tabs.Content>
             <Tabs.Content value="path" forceMount className="workbench-pane">
               <WinePathPanel client={wineClient} active={workbenchTab === 'path'} map={pathMapFromSnapshot(snap)} />
