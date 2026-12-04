@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { WineDiagnosticsBar } from './WineDiagnosticsBar';
 import { WineInputSelfTest } from './WineInputSelfTest';
 import { WineInputMode } from './WineInputMode';
@@ -106,8 +107,25 @@ function posFloatOrNull(raw: string): number | null {
 export function startBlockedReason(connected: boolean, connecting: boolean, running: boolean): string | null {
   if (running) return '背景練功進行中，要重跑請先停止。';
   if (connecting) return '正在連線本機橋接…';
-  if (!connected) return '尚未連上本機橋接：請先開啟官方視窗（FairylandLauncher），或按「連線橋接」。';
+  if (!connected) return '尚未連上本機橋接：請先開啟官方視窗（FairylandLauncher），或到「設定與診斷」按「連線橋接」。';
   return null;
+}
+
+/** F27：MAA 式步驟清單。#113 的帶寵設定接在「抓寵目標」，解毒接在「補血補魔」。 */
+export const TRAINING_STEPS = [
+  { id: 'patrol', label: '巡邏與遇敵' },
+  { id: 'battle', label: '戰鬥策略' },
+  { id: 'heal', label: '補血補魔' },
+  { id: 'maint', label: '戰前維護' },
+  { id: 'capture', label: '抓寵目標' },
+  { id: 'stop', label: '停機條件' },
+] as const;
+export type TrainingStepId = (typeof TRAINING_STEPS)[number]['id'];
+
+/** 沒給插槽（單獨渲染）就原地顯示；插槽還沒掛上時先不畫。 */
+function place(slot: HTMLElement | null | undefined, node: React.ReactElement) {
+  if (slot === undefined) return node;
+  return slot ? createPortal(node, slot) : null;
 }
 
 export function WineTrainingPanel({
@@ -115,7 +133,20 @@ export function WineTrainingPanel({
   active,
   autoConnect = false,
   gatherRunner,
+  cardSlot,
+  diagSlot,
+  stepExtras,
+  scopeName,
+  onOpenSettings,
 }: {
+  /** F27：開始／停止所在的角色卡位置。 */
+  cardSlot?: HTMLElement | null;
+  /** F27：本機連線與診斷（設定與診斷頁）。 */
+  diagSlot?: HTMLElement | null;
+  /** F27：各步驟裡屬於遊戲角色的設定。 */
+  stepExtras?: Partial<Record<TrainingStepId, React.ReactNode>>;
+  scopeName?: string | null;
+  onOpenSettings?: () => void;
   /** F25：藥水耗盡後的自動補給由採集／補給循環執行。 */
   gatherRunner?: GatherLoopRunner;
   client: WineBridgeClient;
@@ -132,6 +163,7 @@ export function WineTrainingPanel({
   const [settings, setSettings] = useState(initialLoaded.settings);
   const [dirty, setDirty] = useState(settings.config !== null);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<TrainingStepId>('patrol');
   const [localMsg, setLocalMsg] = useState<string | null>(null);
   const { previewEnabled, previewOverlay, previewIntervalMs, microDistance } = settings;
   const draft = (dirty ? settings.config : snap.status?.config) ?? settings.config ?? DEFAULT_WINE_CONFIG;
@@ -382,18 +414,67 @@ export function WineTrainingPanel({
   const previewScene = recognition?.scene;
   const position = recognition?.position;
 
-  return (
-    <section className="wine-panel" data-testid="wine-training-panel">
-      <div className="wine-head">
-        <h2>官方視窗背景自動練功</h2>
+  const blockedReason = startBlockedReason(connected, connecting, isRunning);
+
+  const card = (
+    <div className="train-card" data-testid="train-card">
+      <div className="train-card-head">
+        <strong>官方視窗角色</strong>
         <span className={connPillClass} data-testid="wine-conn-pill">
           {connLabel}
         </span>
+        <span>
+          狀態：<b data-testid="wine-phase">{phaseLabel}</b>
+        </span>
+        <span data-testid="wine-hp">{`HP ${st?.hpPct != null ? `${st.hpPct}%` : '—'}`}</span>
+        <span data-testid="wine-mp">{`MP ${st?.mpPct != null ? `${st.mpPct}%` : '—'}`}</span>
       </div>
+      <div className="wine-primary-actions">
+        <button
+          type="button"
+          className="item wine-start-btn"
+          data-testid="wine-start-btn"
+          disabled={!connected || isRunning || busy || configProblem !== null || acceptanceRunning(st?.acceptance)}
+          onClick={() => void handleStart()}
+        >
+          開始練功
+        </button>
+        <button
+          type="button"
+          className="item wine-stop-btn"
+          data-testid="wine-stop-btn"
+          disabled={!connected || !isRunning || busy}
+          onClick={() => void handleStop()}
+        >
+          停止
+        </button>
+        {!connected && onOpenSettings && (
+          <button type="button" className="item" data-testid="train-open-settings" onClick={onOpenSettings}>
+            連線設定
+          </button>
+        )}
+      </div>
+      {blockedReason && <div className="muted" data-testid="wine-start-hint">{blockedReason}</div>}
+      {configProblem && <div className="err" data-testid="wine-config-problem">{configProblem}</div>}
+      {snap.error && (
+        <div className="err" data-testid="wine-error">
+          {snap.error}
+        </div>
+      )}
+      {localMsg && !snap.error && (
+        <div className="muted" data-testid="wine-info-msg">
+          {localMsg}
+        </div>
+      )}
+    </div>
+  );
+
+  const diagnostics = (
+    <section className="wine-panel wine-diagnostics" data-testid="wine-diagnostics">
+      <h2>官方視窗：本機連線與診斷</h2>
       <p className="muted wine-note">
         透過本機連線（僅限 127.0.0.1／localhost）控制官方視窗背景練功，不搶焦點、不移動系統游標；策略設定自動儲存在本機瀏覽器。
       </p>
-
       <form className="wine-conn-bar" onSubmit={handleConnect}>
         <input
           type="text"
@@ -438,68 +519,35 @@ export function WineTrainingPanel({
           </>
         )}
       </form>
-
       {!validLoopback && (
         <div className="err" data-testid="wine-url-warn">
           僅允許本機連線位址（例如 http://127.0.0.1:4182）
         </div>
       )}
-      {snap.error && (
-        <div className="err" data-testid="wine-error">
-          {snap.error}
+      <WineDiagnosticsBar snap={snap} />
+      <WineInputMode client={client} snap={snap} connected={connected} running={isRunning} />
+      <WineMemscan client={client} snap={snap} connected={connected} running={isRunning || acceptanceRunning(st?.acceptance)} />
+      <WineAcceptance client={client} snap={snap} connected={connected} running={isRunning} />
+      <WineInputSelfTest client={client} snap={snap} connected={connected} running={isRunning} />
+      {st?.observeMs && (
+        <div className="muted" data-testid="wine-observe-ms">{`辨識耗時 平均 ${st.observeMs.avg} ms／最長 ${st.observeMs.max} ms`}</div>
+      )}
+      {st?.configStore && (
+        <div className="muted" data-testid="wine-config-store">
+          {st.configStore.error ? `設定檔：${st.configStore.error}` : st.configStore.loaded ? '設定已從橋接設定檔還原' : '設定會自動存到橋接設定檔'}
         </div>
       )}
-      {localMsg && !snap.error && (
-        <div className="muted" data-testid="wine-info-msg">
-          {localMsg}
-        </div>
-      )}
-
-      <div className="wine-status-card" data-testid="wine-status-card">
-        <div className="wine-status-row">
-          <span>
-            狀態：<b data-testid="wine-phase">{phaseLabel}</b>
-          </span>
-          <span>
-            場景：<b data-testid="wine-scene">{sceneLabel}</b>
-          </span>
-          <span data-testid="wine-hp">{`HP ${st?.hpPct != null ? `${st.hpPct}%` : '—'}`}</span>
-          <span data-testid="wine-mp">{`MP ${st?.mpPct != null ? `${st.mpPct}%` : '—'}`}</span>
-        </div>
-        <div className="wine-metrics" data-testid="wine-metrics">
-          <span>{`往返 ${st?.roundTrips ?? 0} 趟`}</span>
-          <span>{`遭遇 ${st?.encounters ?? 0} 戰`}</span>
-          <span>{`回合 ${st?.turns ?? 0} 次`}</span>
-          <span>{`動作 ${st?.actionsSent ?? 0} 次`}</span>
-        </div>
-        <WineDiagnosticsBar snap={snap} />
-        <WineMaintenanceStatusLine status={connected ? st : null} />
-        {stopReasonText && (
-          <div className="wine-stop-reason" data-testid="wine-stop-reason">
-            {`停機原因：${stopReasonText}`}
-            {st?.diagnostics?.source_size ? `（畫面 ${JSON.stringify(st.diagnostics.source_size)}，縮放 ${String(st.diagnostics.stage_scale ?? '?')}）` : ''}
-          </div>
-        )}
-        {st?.observeMs && (
-          <div className="muted" data-testid="wine-observe-ms">{`辨識耗時 平均 ${st.observeMs.avg} ms／最長 ${st.observeMs.max} ms`}</div>
-        )}
-        {st?.battleReport && st.battleReport.length > 0 && (
-          <details open data-testid="wine-battle-details">
-            <summary>最近戰報</summary>
-            <pre className="wine-battle-report" data-testid="wine-battle-report">{st.battleReport.slice(-10).join('\n')}</pre>
-          </details>
-        )}
-        {st?.configStore && (
-          <div className="muted" data-testid="wine-config-store">
-            {st.configStore.error ? `設定檔：${st.configStore.error}` : st.configStore.loaded ? '設定已從橋接設定檔還原' : '設定會自動存到橋接設定檔'}
-          </div>
-        )}
-        <div className="wine-launch" data-testid="wine-launch">
-          <span>{`縮放 ${st?.launch?.scaleMode || '—'}`}</span>
-          <span>{formatLaunchWindow(st?.launch)}</span>
-          <span>{`橋接埠 ${st?.launch?.bridgePort ?? '—'}`}</span>
-        </div>
+      <div className="wine-launch" data-testid="wine-launch">
+        <span>{`縮放 ${st?.launch?.scaleMode || '—'}`}</span>
+        <span>{formatLaunchWindow(st?.launch)}</span>
+        <span>{`橋接埠 ${st?.launch?.bridgePort ?? '—'}`}</span>
       </div>
+    </section>
+  );
+
+  return (
+    <section className="wine-panel" data-testid="wine-training-panel">
+      {place(cardSlot, card)}
 
       <section className="wine-dashboard" data-testid="wine-dashboard" aria-label="練功儀表">
         <div className="wine-dash-card">
@@ -526,51 +574,402 @@ export function WineTrainingPanel({
           </b>
         </div>
       </section>
-      <div className="wine-notify" data-testid="wine-notify">
-        <span data-testid="wine-notify-state">
-          {notifyPerm === 'granted'
-            ? '背景停機通知：已允許（分頁在背景時，練功停了會跳系統通知並在分頁標題加記號）'
-            : notifyPerm === 'denied'
-              ? '背景停機通知：瀏覽器已封鎖，請到網站設定改成允許'
-              : notifyPerm === 'unsupported'
-                ? '背景停機通知：這個瀏覽器不支援'
-                : '背景停機通知：尚未允許'}
-        </span>
-        {notifyPerm === 'default' && (
-          <button type="button" className="item" data-testid="wine-notify-allow" onClick={() => void handleAllowNotifications()}>
-            允許通知
-          </button>
-        )}
-        {notifyPerm === 'granted' && (
-          <button type="button" className="item" data-testid="wine-notify-test" onClick={handleTestNotification}>
-            測試通知
-          </button>
-        )}
-        {notifyMsg && <span className="muted" data-testid="wine-notify-msg">{notifyMsg}</span>}
-      </div>
       <p className="muted wine-note">時數、場數、吃補與停機只顯示橋接回報。橋接沒有回報經驗時，每小時經驗留空。</p>
-      <div className="wine-schedule" data-testid="wine-schedule">
-        <label>
-          練到幾點
-          <input
-            type="time"
-            data-testid="wine-stop-at"
-            value={schedule.stopAt ?? ''}
-            onChange={e => patchSchedule({ stopAt: e.currentTarget.value || null })}
-          />
-        </label>
-        <label>
-          練幾場
-          <input
-            type="number"
-            min={1}
-            inputMode="numeric"
-            data-testid="wine-max-battles"
-            value={schedule.maxBattles ?? ''}
-            placeholder="不限"
-            onChange={e => patchSchedule({ maxBattles: posIntOrNull(e.currentTarget.value) })}
-          />
-        </label>
+
+      <div className="wine-status-card" data-testid="wine-status-card">
+        <div className="wine-status-row">
+          <span>
+            場景：<b data-testid="wine-scene">{sceneLabel}</b>
+          </span>
+        </div>
+        <div className="wine-metrics" data-testid="wine-metrics">
+          <span>{`往返 ${st?.roundTrips ?? 0} 趟`}</span>
+          <span>{`遭遇 ${st?.encounters ?? 0} 戰`}</span>
+          <span>{`回合 ${st?.turns ?? 0} 次`}</span>
+          <span>{`動作 ${st?.actionsSent ?? 0} 次`}</span>
+        </div>
+        <WineMaintenanceStatusLine status={connected ? st : null} />
+        {stopReasonText && (
+          <div className="wine-stop-reason" data-testid="wine-stop-reason">
+            {`停機原因：${stopReasonText}`}
+            {st?.diagnostics?.source_size ? `（畫面 ${JSON.stringify(st.diagnostics.source_size)}，縮放 ${String(st.diagnostics.stage_scale ?? '?')}）` : ''}
+          </div>
+        )}
+        {st?.battleReport && st.battleReport.length > 0 && (
+          <details open data-testid="wine-battle-details">
+            <summary>最近戰報</summary>
+            <pre className="wine-battle-report" data-testid="wine-battle-report">{st.battleReport.slice(-10).join('\n')}</pre>
+          </details>
+        )}
+      </div>
+
+      <div className="wine-config-form" data-testid="wine-config-form">
+        <div className="wine-config-head">
+          <h3>練功步驟</h3>
+          <button
+            type="button"
+            className="item"
+            data-testid="wine-apply-config"
+            disabled={!connected || busy || configProblem !== null}
+            onClick={() => void handleApplyConfig()}
+          >
+            {dirty ? '套用策略 *' : '套用策略'}
+          </button>
+        </div>
+        <div className="train-layout">
+          <div className="train-steps" role="group" aria-label="練功步驟" data-testid="train-steps">
+            {TRAINING_STEPS.map((s, i) => (
+              <button key={s.id} type="button" aria-pressed={step === s.id} className="item train-step"
+                data-testid={`train-step-btn-${s.id}`} onClick={() => setStep(s.id)}>
+                {`${i + 1}. ${s.label}`}
+              </button>
+            ))}
+          </div>
+          <div className="train-step-panes">
+          <div className="train-step-pane" data-testid="train-step-patrol" hidden={step !== 'patrol'}>
+            <h4 className="train-scope">官方視窗</h4>
+            <div className="wine-config-head">
+              <label>
+                原地微移距離
+                <input
+                  type="number" min={1} max={MAX_MICRO_DISTANCE}
+                  data-testid="wine-micro-distance" value={microDistance} disabled={summonMode}
+                  onChange={e => patchSettings({ microDistance: clampInt(e.currentTarget.value, microDistance, 1, MAX_MICRO_DISTANCE) })}
+                />
+              </label>
+              <button
+                type="button"
+                className="item"
+                data-testid="wine-preset-micro"
+                disabled={summonMode}
+                onClick={() => patchDraft({ patrolA: [MICRO_PATROL_START_X, 300], patrolB: [MICRO_PATROL_START_X + microDistance, 300] })}
+              >
+                原地微移
+              </button>
+            </div>
+            <div className="wine-form-grid">
+              <label>
+                巡邏點 A X
+                <input
+                  type="number"
+                  min={0}
+                  max={800}
+                  data-testid="wine-patrol-ax"
+                  disabled={summonMode}
+                  value={draft.patrolA[0]}
+                  onChange={e => patchDraft({ patrolA: [clampInt(e.currentTarget.value, draft.patrolA[0], 0, 800), draft.patrolA[1]] })}
+                />
+              </label>
+              <label>
+                巡邏點 A Y
+                <input
+                  type="number"
+                  min={0}
+                  max={600}
+                  data-testid="wine-patrol-ay"
+                  disabled={summonMode}
+                  value={draft.patrolA[1]}
+                  onChange={e => patchDraft({ patrolA: [draft.patrolA[0], clampInt(e.currentTarget.value, draft.patrolA[1], 0, 600)] })}
+                />
+              </label>
+              <label>
+                巡邏點 B X
+                <input
+                  type="number"
+                  min={0}
+                  max={800}
+                  data-testid="wine-patrol-bx"
+                  disabled={summonMode}
+                  value={draft.patrolB[0]}
+                  onChange={e => patchDraft({ patrolB: [clampInt(e.currentTarget.value, draft.patrolB[0], 0, 800), draft.patrolB[1]] })}
+                />
+              </label>
+              <label>
+                巡邏點 B Y
+                <input
+                  type="number"
+                  min={0}
+                  max={600}
+                  data-testid="wine-patrol-by"
+                  disabled={summonMode}
+                  value={draft.patrolB[1]}
+                  onChange={e => patchDraft({ patrolB: [draft.patrolB[0], clampInt(e.currentTarget.value, draft.patrolB[1], 0, 600)] })}
+                />
+              </label>
+            </div>
+            <WineMaintenanceSettings section="encounter" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <div className="wine-window-row">
+              <label>
+                目標視窗標題（選填）
+                <input
+                  type="text"
+                  data-testid="wine-window-title"
+                  value={draft.windowTitle}
+                  placeholder="留空自動偵測"
+                  onChange={e => patchDraft({ windowTitle: e.currentTarget.value, wid: null })}
+                />
+              </label>
+              <button
+                type="button"
+                className="item"
+                data-testid="wine-scan-windows"
+                disabled={!connected || busy}
+                onClick={() => void handleScanWindows()}
+              >
+                掃描視窗
+              </button>
+            </div>
+
+            {snap.windows.length > 0 && (
+              <div className="wine-window-list" data-testid="wine-window-list">
+                {snap.windows.map(w => (
+                  <button
+                    key={w.wid}
+                    type="button"
+                    className={`item ${draft.wid === w.wid ? 'tab-active' : ''}`}
+                    onClick={() => patchDraft({ wid: w.wid, windowTitle: w.title })}
+                  >
+                    {`${w.title || `#${w.wid}`} (${w.width}×${w.height})`}
+                  </button>
+                ))}
+              </div>
+            )}
+            {stepExtras?.patrol && (
+              <>
+                <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
+                {stepExtras.patrol}
+              </>
+            )}
+          </div>
+          <div className="train-step-pane" data-testid="train-step-battle" hidden={step !== 'battle'}>
+            <h4 className="train-scope">官方視窗</h4>
+            <div className="wine-form-grid">
+              <label>
+                招式熱鍵
+                <select
+                  data-testid="wine-hotkey"
+                  value={draft.hotkey}
+                  onChange={e => patchDraft({ hotkey: e.currentTarget.value as WineHotkey })}
+                >
+                  <option value="F7">F7（主招／技能）</option>
+                  <option value="F8">F8（備用／補血）</option>
+                </select>
+              </label>
+              <label>
+                戰鬥偏好
+                <select
+                  data-testid="wine-preferred"
+                  value={draft.preferred}
+                  onChange={e => patchDraft({ preferred: e.currentTarget.value as WinePreferredAction })}
+                >
+                  <option value="attack">普攻優先（預設）</option>
+                  <option value="skill">技能優先（要有技能與熱鍵）</option>
+                </select>
+              </label>
+            </div>
+            <WineMaintenanceSettings section="pacing" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineMaintenanceSettings section="extra" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            {stepExtras?.battle && (
+              <>
+                <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
+                {stepExtras.battle}
+              </>
+            )}
+          </div>
+          <div className="train-step-pane" data-testid="train-step-heal" hidden={step !== 'heal'}>
+            <h4 className="train-scope">官方視窗</h4>
+            <div className="wine-form-grid">
+              <label>
+                戰中補血 (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  data-testid="wine-heal-pct"
+                  value={draft.healAtPct}
+                  onChange={e => patchDraft({ healAtPct: clampInt(e.currentTarget.value, draft.healAtPct, 0, 100) })}
+                />
+              </label>
+              <label>
+                戰後待機補血 (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  data-testid="wine-map-heal-hp"
+                  value={draft.mapHealHpPct ?? 0}
+                  onChange={e => patchDraft({ mapHealHpPct: clampInt(e.currentTarget.value, draft.mapHealHpPct ?? 0, 0, 100) })}
+                />
+              </label>
+              <label>
+                補血熱鍵
+                <select
+                  data-testid="wine-map-heal-hp-key"
+                  value={draft.mapHealHpKey ?? 'F1'}
+                  onChange={e => patchDraft({ mapHealHpKey: e.currentTarget.value as WineQuickKey })}
+                >
+                  {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
+                    <option key={k} value={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                戰後待機補魔 (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  data-testid="wine-map-heal-mp"
+                  value={draft.mapHealMpPct ?? 0}
+                  onChange={e => patchDraft({ mapHealMpPct: clampInt(e.currentTarget.value, draft.mapHealMpPct ?? 0, 0, 100) })}
+                />
+              </label>
+              <label>
+                補魔熱鍵
+                <select
+                  data-testid="wine-map-heal-mp-key"
+                  value={draft.mapHealMpKey ?? 'F2'}
+                  onChange={e => patchDraft({ mapHealMpKey: e.currentTarget.value as WineQuickKey })}
+                >
+                  {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
+                    <option key={k} value={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <WineMaintenanceSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            {stepExtras?.heal && (
+              <>
+                <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
+                {stepExtras.heal}
+              </>
+            )}
+          </div>
+          <div className="train-step-pane" data-testid="train-step-maint" hidden={step !== 'maint'}>
+            <h4 className="train-scope">官方視窗</h4>
+            <WineMaintenanceSettings section="maint" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            {!connected && <p className="muted">連線官方視窗後顯示戰前維護設定。</p>}
+            {stepExtras?.maint && (
+              <>
+                <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
+                {stepExtras.maint}
+              </>
+            )}
+          </div>
+          <div className="train-step-pane" data-testid="train-step-capture" hidden={step !== 'capture'}>
+            <h4 className="train-scope">官方視窗</h4>
+            <WineMaintenanceSettings section="pet" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            {!connected && <p className="muted">官方視窗的帶寵設定尚未提供。</p>}
+            {stepExtras?.capture && (
+              <>
+                <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
+                {stepExtras.capture}
+              </>
+            )}
+          </div>
+          <div className="train-step-pane" data-testid="train-step-stop" hidden={step !== 'stop'}>
+            <h4 className="train-scope">官方視窗</h4>
+            <div className="wine-form-grid">
+              <label>
+                低血停機 (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  data-testid="wine-stop-hp"
+                  value={draft.stopHpPct}
+                  onChange={e => patchDraft({ stopHpPct: clampInt(e.currentTarget.value, draft.stopHpPct, 0, 99) })}
+                />
+              </label>
+              <label>
+                低魔停機 (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  data-testid="wine-stop-mp"
+                  value={draft.stopMpPct}
+                  onChange={e => patchDraft({ stopMpPct: clampInt(e.currentTarget.value, draft.stopMpPct, 0, 99) })}
+                />
+              </label>
+              <label>
+                時間上限 (分)
+                <input
+                  type="number"
+                  min={1}
+                  data-testid="wine-max-minutes"
+                  value={draft.maxMinutes ?? ''}
+                  placeholder="不限"
+                  onChange={e => patchDraft({ maxMinutes: posFloatOrNull(e.currentTarget.value) })}
+                />
+              </label>
+              <label>
+                趟數上限
+                <input
+                  type="number"
+                  min={1}
+                  data-testid="wine-max-trips"
+                  disabled={summonMode}
+                  value={draft.maxRoundTrips ?? ''}
+                  placeholder="不限"
+                  onChange={e => patchDraft({ maxRoundTrips: posIntOrNull(e.currentTarget.value) })}
+                />
+              </label>
+            </div>
+          <div className="wine-schedule" data-testid="wine-schedule">
+            <label>
+              練到幾點
+              <input
+                type="time"
+                data-testid="wine-stop-at"
+                value={schedule.stopAt ?? ''}
+                onChange={e => patchSchedule({ stopAt: e.currentTarget.value || null })}
+              />
+            </label>
+            <label>
+              練幾場
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                data-testid="wine-max-battles"
+                value={schedule.maxBattles ?? ''}
+                placeholder="不限"
+                onChange={e => patchSchedule({ maxBattles: posIntOrNull(e.currentTarget.value) })}
+              />
+            </label>
+          </div>
+          <div className="wine-notify" data-testid="wine-notify">
+            <span data-testid="wine-notify-state">
+              {notifyPerm === 'granted'
+                ? '背景停機通知：已允許（分頁在背景時，練功停了會跳系統通知並在分頁標題加記號）'
+                : notifyPerm === 'denied'
+                  ? '背景停機通知：瀏覽器已封鎖，請到網站設定改成允許'
+                  : notifyPerm === 'unsupported'
+                    ? '背景停機通知：這個瀏覽器不支援'
+                    : '背景停機通知：尚未允許'}
+            </span>
+            {notifyPerm === 'default' && (
+              <button type="button" className="item" data-testid="wine-notify-allow" onClick={() => void handleAllowNotifications()}>
+                允許通知
+              </button>
+            )}
+            {notifyPerm === 'granted' && (
+              <button type="button" className="item" data-testid="wine-notify-test" onClick={handleTestNotification}>
+                測試通知
+              </button>
+            )}
+            {notifyMsg && <span className="muted" data-testid="wine-notify-msg">{notifyMsg}</span>}
+          </div>
+            {stepExtras?.stop && (
+              <>
+                <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
+                {stepExtras.stop}
+              </>
+            )}
+          </div>
+          </div>
+        </div>
       </div>
 
       <div className="wine-preview-box" data-testid="wine-preview-box">
@@ -639,286 +1038,11 @@ export function WineTrainingPanel({
         </div>
       </div>
 
-      <div className="wine-primary-actions">
-        <button
-          type="button"
-          className="item wine-start-btn"
-          data-testid="wine-start-btn"
-          disabled={!connected || isRunning || busy || configProblem !== null || acceptanceRunning(st?.acceptance)}
-          onClick={() => void handleStart()}
-        >
-          一鍵開始背景練功
-        </button>
-        <button
-          type="button"
-          className="item wine-stop-btn"
-          data-testid="wine-stop-btn"
-          disabled={!connected || !isRunning || busy}
-          onClick={() => void handleStop()}
-        >
-          停止背景練功
-        </button>
-      </div>
-      {startBlockedReason(connected, connecting, isRunning) && (
-        <div className="muted" data-testid="wine-start-hint">{startBlockedReason(connected, connecting, isRunning)}</div>
-      )}
-      {configProblem && <div className="err" data-testid="wine-config-problem">{configProblem}</div>}
-      <WineInputMode client={client} snap={snap} connected={connected} running={isRunning} />
-      <WineMemscan client={client} snap={snap} connected={connected} running={isRunning || acceptanceRunning(st?.acceptance)} />
-      <WineAcceptance client={client} snap={snap} connected={connected} running={isRunning} />
-      <WineInputSelfTest client={client} snap={snap} connected={connected} running={isRunning} />
-
-      <div className="wine-config-form" data-testid="wine-config-form">
-        <div className="wine-config-head">
-          <h3>練功策略設定</h3>
-          <label>
-            原地微移距離
-            <input
-              type="number" min={1} max={MAX_MICRO_DISTANCE}
-              data-testid="wine-micro-distance" value={microDistance} disabled={summonMode}
-              onChange={e => patchSettings({ microDistance: clampInt(e.currentTarget.value, microDistance, 1, MAX_MICRO_DISTANCE) })}
-            />
-          </label>
-          <button
-            type="button"
-            className="item"
-            data-testid="wine-preset-micro"
-            disabled={summonMode}
-            onClick={() => patchDraft({ patrolA: [MICRO_PATROL_START_X, 300], patrolB: [MICRO_PATROL_START_X + microDistance, 300] })}
-          >
-            原地微移
-          </button>
-          <button
-            type="button"
-            className="item"
-            data-testid="wine-apply-config"
-            disabled={!connected || busy || configProblem !== null}
-            onClick={() => void handleApplyConfig()}
-          >
-            {dirty ? '套用策略 *' : '套用策略'}
-          </button>
-        </div>
-
-        <div className="wine-form-grid">
-          <label>
-            巡邏點 A X
-            <input
-              type="number"
-              min={0}
-              max={800}
-              data-testid="wine-patrol-ax"
-              disabled={summonMode}
-              value={draft.patrolA[0]}
-              onChange={e => patchDraft({ patrolA: [clampInt(e.currentTarget.value, draft.patrolA[0], 0, 800), draft.patrolA[1]] })}
-            />
-          </label>
-          <label>
-            巡邏點 A Y
-            <input
-              type="number"
-              min={0}
-              max={600}
-              data-testid="wine-patrol-ay"
-              disabled={summonMode}
-              value={draft.patrolA[1]}
-              onChange={e => patchDraft({ patrolA: [draft.patrolA[0], clampInt(e.currentTarget.value, draft.patrolA[1], 0, 600)] })}
-            />
-          </label>
-          <label>
-            巡邏點 B X
-            <input
-              type="number"
-              min={0}
-              max={800}
-              data-testid="wine-patrol-bx"
-              disabled={summonMode}
-              value={draft.patrolB[0]}
-              onChange={e => patchDraft({ patrolB: [clampInt(e.currentTarget.value, draft.patrolB[0], 0, 800), draft.patrolB[1]] })}
-            />
-          </label>
-          <label>
-            巡邏點 B Y
-            <input
-              type="number"
-              min={0}
-              max={600}
-              data-testid="wine-patrol-by"
-              disabled={summonMode}
-              value={draft.patrolB[1]}
-              onChange={e => patchDraft({ patrolB: [draft.patrolB[0], clampInt(e.currentTarget.value, draft.patrolB[1], 0, 600)] })}
-            />
-          </label>
-          <label>
-            招式熱鍵
-            <select
-              data-testid="wine-hotkey"
-              value={draft.hotkey}
-              onChange={e => patchDraft({ hotkey: e.currentTarget.value as WineHotkey })}
-            >
-              <option value="F7">F7（主招／技能）</option>
-              <option value="F8">F8（備用／補血）</option>
-            </select>
-          </label>
-          <label>
-            戰鬥偏好
-            <select
-              data-testid="wine-preferred"
-              value={draft.preferred}
-              onChange={e => patchDraft({ preferred: e.currentTarget.value as WinePreferredAction })}
-            >
-              <option value="attack">普攻優先（預設）</option>
-              <option value="skill">技能優先（要有技能與熱鍵）</option>
-            </select>
-          </label>
-          <label>
-            戰中補血 (%)
-            <input
-              type="number"
-              min={0}
-              max={100}
-              data-testid="wine-heal-pct"
-              value={draft.healAtPct}
-              onChange={e => patchDraft({ healAtPct: clampInt(e.currentTarget.value, draft.healAtPct, 0, 100) })}
-            />
-          </label>
-          <label>
-            戰後待機補血 (%)
-            <input
-              type="number"
-              min={0}
-              max={100}
-              data-testid="wine-map-heal-hp"
-              value={draft.mapHealHpPct ?? 0}
-              onChange={e => patchDraft({ mapHealHpPct: clampInt(e.currentTarget.value, draft.mapHealHpPct ?? 0, 0, 100) })}
-            />
-          </label>
-          <label>
-            補血熱鍵
-            <select
-              data-testid="wine-map-heal-hp-key"
-              value={draft.mapHealHpKey ?? 'F1'}
-              onChange={e => patchDraft({ mapHealHpKey: e.currentTarget.value as WineQuickKey })}
-            >
-              {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            戰後待機補魔 (%)
-            <input
-              type="number"
-              min={0}
-              max={100}
-              data-testid="wine-map-heal-mp"
-              value={draft.mapHealMpPct ?? 0}
-              onChange={e => patchDraft({ mapHealMpPct: clampInt(e.currentTarget.value, draft.mapHealMpPct ?? 0, 0, 100) })}
-            />
-          </label>
-          <label>
-            補魔熱鍵
-            <select
-              data-testid="wine-map-heal-mp-key"
-              value={draft.mapHealMpKey ?? 'F2'}
-              onChange={e => patchDraft({ mapHealMpKey: e.currentTarget.value as WineQuickKey })}
-            >
-              {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            低血停機 (%)
-            <input
-              type="number"
-              min={0}
-              max={99}
-              data-testid="wine-stop-hp"
-              value={draft.stopHpPct}
-              onChange={e => patchDraft({ stopHpPct: clampInt(e.currentTarget.value, draft.stopHpPct, 0, 99) })}
-            />
-          </label>
-          <label>
-            低魔停機 (%)
-            <input
-              type="number"
-              min={0}
-              max={99}
-              data-testid="wine-stop-mp"
-              value={draft.stopMpPct}
-              onChange={e => patchDraft({ stopMpPct: clampInt(e.currentTarget.value, draft.stopMpPct, 0, 99) })}
-            />
-          </label>
-          <label>
-            時間上限 (分)
-            <input
-              type="number"
-              min={1}
-              data-testid="wine-max-minutes"
-              value={draft.maxMinutes ?? ''}
-              placeholder="不限"
-              onChange={e => patchDraft({ maxMinutes: posFloatOrNull(e.currentTarget.value) })}
-            />
-          </label>
-          <label>
-            趟數上限
-            <input
-              type="number"
-              min={1}
-              data-testid="wine-max-trips"
-              disabled={summonMode}
-              value={draft.maxRoundTrips ?? ''}
-              placeholder="不限"
-              onChange={e => patchDraft({ maxRoundTrips: posIntOrNull(e.currentTarget.value) })}
-            />
-          </label>
-        </div>
-
-        <WineMaintenanceSettings draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
-
-        <div className="wine-window-row">
-          <label>
-            目標視窗標題（選填）
-            <input
-              type="text"
-              data-testid="wine-window-title"
-              value={draft.windowTitle}
-              placeholder="留空自動偵測"
-              onChange={e => patchDraft({ windowTitle: e.currentTarget.value, wid: null })}
-            />
-          </label>
-          <button
-            type="button"
-            className="item"
-            data-testid="wine-scan-windows"
-            disabled={!connected || busy}
-            onClick={() => void handleScanWindows()}
-          >
-            掃描視窗
-          </button>
-        </div>
-
-        {snap.windows.length > 0 && (
-          <div className="wine-window-list" data-testid="wine-window-list">
-            {snap.windows.map(w => (
-              <button
-                key={w.wid}
-                type="button"
-                className={`item ${draft.wid === w.wid ? 'tab-active' : ''}`}
-                onClick={() => patchDraft({ wid: w.wid, windowTitle: w.title })}
-              >
-                {`${w.title || `#${w.wid}`} (${w.width}×${w.height})`}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
       <div className="wine-log-box">
         <h3>即時戰報與動作日誌</h3>
         <div className="wine-log" data-testid="wine-log">
           {eventsNewestFirst.length === 0 ? (
-            <div className="muted">尚無練功事件；連線後按下「一鍵開始背景練功」即可即時回傳戰報。</div>
+            <div className="muted">尚無練功事件；連線後按下「開始練功」即可即時回傳戰報。</div>
           ) : (
             eventsNewestFirst.map((ev, idx) => (
               <div key={`${ev.tsMs}-${ev.type}-${idx}`} className={ev.type === 'error' ? 'error' : ''}>
@@ -928,6 +1052,8 @@ export function WineTrainingPanel({
           )}
         </div>
       </div>
+
+      {place(diagSlot, diagnostics)}
     </section>
   );
 }

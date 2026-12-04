@@ -61,7 +61,11 @@ function PotionDryActionSelect({ runner, supported }: { runner: GatherLoopRunner
   </>;
 }
 
-export function WineMaintenanceSettings({ draft, patch, status, runner }: {
+export type MaintenanceSection = 'encounter' | 'pacing' | 'maint' | 'heal' | 'pet' | 'extra';
+
+/** F27：同一組設定依練功步驟分段顯示。 */
+export function WineMaintenanceSettings({ section, draft, patch, status, runner }: {
+  section: MaintenanceSection;
   draft: WineBgConfig;
   patch: (p: Partial<WineBgConfig>) => void;
   /** 已連線時的 `/status`；未連線給 null。 */
@@ -88,60 +92,64 @@ export function WineMaintenanceSettings({ draft, patch, status, runner }: {
     </select>
   </label>;
 
-  return (
-    <div className="wine-maint" data-testid="wine-maint">
-      <h3>遇敵、節流與戰前維護</h3>
-      {pacing ? (
+  const unsupported = (testId: string, text: string) => <p className="muted" data-testid={testId}>{text}</p>;
+  const body = {
+    pacing: pacing ? (
+      <div className="wine-form-grid">
+        {number('turnPacingAt', 'wine-turn-pacing')}
+        <span className="muted">0＝立刻出手。要橋接讀得到並驗證過回合欄位才會等，否則仍立刻出手。</span>
+      </div>
+    ) : unsupported('wine-pacing-unsupported', '回合出手節流：橋接尚未支援'),
+    encounter: maint ? (
+      <div className="wine-form-grid">
+        <label>遇敵方式
+          <select data-testid="wine-encounter" value={v.encounterTrigger}
+            onChange={e => patch({ encounterTrigger: e.currentTarget.value as WineEncounterTrigger })}>
+            <option value="patrol">自走巡邏</option>
+            <option value="summon_hotkey">召怪熱鍵（原地不走）</option>
+          </select>
+        </label>
+        {v.encounterTrigger === 'summon_hotkey' && <>
+          {keySelect('summonKey', '召怪熱鍵', 'wine-summon-key')}
+          {number('summonCooldownMs', 'wine-summon-cooldown')}
+        </>}
+      </div>
+    ) : unsupported('wine-maint-unsupported', '召怪熱鍵、戰前維護與藥水耗盡保護：橋接尚未支援'),
+    maint: maint ? (
+      <>
         <div className="wine-form-grid">
-          {number('turnPacingAt', 'wine-turn-pacing')}
-          <span className="muted">0＝立刻出手。要橋接讀得到並驗證過回合欄位才會等，否則仍立刻出手。</span>
+          <label className="wine-inline-check">
+            <input type="checkbox" data-testid="wine-maint-gate" checked={v.maintGate}
+              onChange={e => patch({ maintGate: e.currentTarget.checked })} />
+            戰前維護（血、魔未高於待機補血／補魔線就暫停遇敵）
+          </label>
+          {number('maintHoldTimeoutMs', 'wine-maint-timeout')}
+          {keySelect('foodKey', '食物熱鍵', 'wine-food-key')}
+          {number('foodIntervalMs', 'wine-food-interval')}
+          {number('foodHoldMs', 'wine-food-hold')}
+          {keySelect('restKey', '休息／祈禱熱鍵', 'wine-rest-key')}
+          {number('restIntervalMs', 'wine-rest-interval')}
+          {number('restHoldMs', 'wine-rest-hold')}
         </div>
-      ) : <p className="muted" data-testid="wine-pacing-unsupported">回合出手節流：橋接尚未支援</p>}
-      {maint ? (
-        <>
-          <div className="wine-form-grid">
-            <label>遇敵方式
-              <select data-testid="wine-encounter" value={v.encounterTrigger}
-                onChange={e => patch({ encounterTrigger: e.currentTarget.value as WineEncounterTrigger })}>
-                <option value="patrol">自走巡邏</option>
-                <option value="summon_hotkey">召怪熱鍵（原地不走）</option>
-              </select>
-            </label>
-            {v.encounterTrigger === 'summon_hotkey' && <>
-              {keySelect('summonKey', '召怪熱鍵', 'wine-summon-key')}
-              {number('summonCooldownMs', 'wine-summon-cooldown')}
-            </>}
-          </div>
-          <div className="wine-form-grid">
-            <label className="wine-inline-check">
-              <input type="checkbox" data-testid="wine-maint-gate" checked={v.maintGate}
-                onChange={e => patch({ maintGate: e.currentTarget.checked })} />
-              戰前維護（血、魔未高於待機補血／補魔線就暫停遇敵）
-            </label>
-            {number('maintHoldTimeoutMs', 'wine-maint-timeout')}
-            {keySelect('foodKey', '食物熱鍵', 'wine-food-key')}
-            {number('foodIntervalMs', 'wine-food-interval')}
-            {number('foodHoldMs', 'wine-food-hold')}
-            {keySelect('restKey', '休息／祈禱熱鍵', 'wine-rest-key')}
-            {number('restIntervalMs', 'wine-rest-interval')}
-            {number('restHoldMs', 'wine-rest-hold')}
-          </div>
-          <p className="muted">飽食度與藥性不讀取：食物、休息／祈禱只按間隔送鍵。</p>
-          <div className="wine-form-grid">
-            {keySelect('healHotkey', '戰中補血熱鍵', 'wine-heal-hotkey')}
-            <label className="wine-inline-check">
-              <input type="checkbox" data-testid="wine-heal-potion" checked={draft.healUsesPotion ?? false}
-                onChange={e => patch({ healUsesPotion: e.currentTarget.checked })} />
-              戰中補血熱鍵是藥水
-            </label>
-            {number('potionDryLimit', 'wine-dry-limit')}
-            {number('potionVerifyMs', 'wine-dry-verify')}
-            {runner && <PotionDryActionSelect runner={runner} supported={status.supply != null} />}
-          </div>
-        </>
-      ) : <p className="muted" data-testid="wine-maint-unsupported">召怪熱鍵、戰前維護與藥水耗盡保護：橋接尚未支援</p>}
-      <p className="muted" data-testid="wine-pet-unsupported">帶寵戰鬥模式、寵物技能與戰後寵物補血／重召：橋接尚未支援</p>
-      <p className="muted" data-testid="wine-extra-unsupported">解毒、戰鬥策略模式與特殊怪例外（視窗練功）：橋接尚未支援</p>
-    </div>
-  );
+        <p className="muted">飽食度與藥性不讀取：食物、休息／祈禱只按間隔送鍵。</p>
+      </>
+    ) : unsupported('wine-gate-unsupported', '戰前維護：橋接尚未支援'),
+    heal: maint ? (
+      <div className="wine-form-grid">
+        {keySelect('healHotkey', '戰中補血熱鍵', 'wine-heal-hotkey')}
+        <label className="wine-inline-check">
+          <input type="checkbox" data-testid="wine-heal-potion" checked={draft.healUsesPotion ?? false}
+            onChange={e => patch({ healUsesPotion: e.currentTarget.checked })} />
+          戰中補血熱鍵是藥水
+        </label>
+        {number('potionDryLimit', 'wine-dry-limit')}
+        {number('potionVerifyMs', 'wine-dry-verify')}
+        {runner && <PotionDryActionSelect runner={runner} supported={status.supply != null} />}
+      </div>
+    ) : unsupported('wine-dry-unsupported', '藥水耗盡保護：橋接尚未支援'),
+    pet: unsupported('wine-pet-unsupported', '帶寵戰鬥模式、寵物技能與戰後寵物補血／重召：橋接尚未支援'),
+    extra: unsupported('wine-extra-unsupported', '解毒、戰鬥策略模式與特殊怪例外（視窗練功）：橋接尚未支援'),
+  }[section];
+
+  return <div className="wine-maint" data-testid={`wine-maint-${section}`}>{body}</div>;
 }

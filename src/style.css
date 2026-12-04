@@ -639,3 +639,25 @@ select { background: #10141a; color: var(--fg); border: 1px solid var(--line); b
 .wine-input-mode label { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; }
 .wine-diag-text { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; font-size: 12px; }
 .wine-battle-report { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; margin: 4px 0; font-size: 12px; }
+
+/* F27 PR2：角色卡的開始／停止，與練功步驟清單＋設定。 */
+.train-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-soft); overflow-wrap: anywhere; }
+.train-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; }
+.train-card .wine-start-btn, .train-card .wine-stop-btn { min-height: 44px; flex: 1 1 120px; font-size: 15px; }
+.train-card .wine-start-btn:not(:disabled) { background: var(--green-9, #30a46c); border-color: transparent; color: #fff; }
+.train-layout { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 10px; align-items: start; }
+.train-steps { display: flex; flex-direction: column; gap: 4px; }
+.train-step { min-height: 44px; text-align: left; }
+.train-step[aria-pressed="true"] { border-color: var(--acc); background: rgba(124,183,255,.16); }
+.train-step-panes, .train-step-pane { min-width: 0; }
+.train-step-pane:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
+.train-step-pane section { margin: 0; }
+.train-scope { margin: 0; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
+@container wine-panel (max-width: 520px) {
+  .train-layout { grid-template-columns: minmax(0, 1fr); }
+  .train-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.wine-diagnostics button, .wine-diagnostics .wine-diag button { min-width: 44px; min-height: 44px; }
+/* F12：名冊篩選與「詳情」的觸控目標至少 44px。 */
+[data-testid="roster-filter"], [data-testid^="roster-filter-"] { min-height: 44px; }
+.member-more { min-width: 44px; min-height: 44px; }

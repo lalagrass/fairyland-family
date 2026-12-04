@@ -150,7 +150,7 @@ try {
   await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.locator('[data-testid="mobile-tabs"] > *').nth(2).click();
+  await page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: '角色' }).click();
   await page.locator('[data-testid="quest-cards"]').waitFor({ state: 'visible', timeout: 5000 });
   await page.waitForTimeout(300);
   l = await layout();

@@ -53,5 +53,19 @@ assert(!id('page-character')!.hidden, '點提示跳到角色頁');
 
 ui.render(state, 'RUNNING', { ...aux, devMode: true });
 assert(/FX11 \/ DV8/.test(text()) && text().includes('協調器') && id('compare-panel') !== null, '開發者模式保留診斷內容');
+
+suite('F27 PR2 練功步驟、角色卡與診斷位置');
+ui.render(state, 'RUNNING', aux);
+const inside = (outer: string, key: string) => q(`[data-testid="${outer}"] [data-testid="${key}"]`) !== null;
+assert(inside('train-card-slot', 'wine-start-btn') && inside('train-card-slot', 'wine-stop-btn'), '開始／停止在角色卡');
+for (const key of ['wine-bridge-url', 'wine-connect-btn', 'wine-copy-diag', 'wine-input-mode', 'wine-memscan', 'wine-acceptance', 'wine-input-selftest']) {
+  assert(inside('page-settings', key) && !inside('page-character', key), `診斷在設定與診斷頁：${key}`);
+}
+for (const [step, key] of [['patrol', 'wine-patrol-ax'], ['battle', 'f10-skill-policy'], ['battle', 'f24-battle-modes'], ['heal', 'wine-heal-pct'], ['heal', 'f10-inventory-rules'], ['capture', 'f24-targets'], ['stop', 'wine-stop-hp'], ['stop', 'char-strategy-panel']]) {
+  assert(inside(`train-step-${step}`, key), `步驟 ${step} 有 ${key}`);
+}
+assert(!id('train-step-patrol')!.hidden && id('train-step-stop')!.hidden, '預設只顯示第一步');
+flushSync(() => id('train-step-btn-stop')!.click());
+assert(id('train-step-patrol')!.hidden && !id('train-step-stop')!.hidden, '只顯示選中那步的設定');
 ui.unmount();
 done();

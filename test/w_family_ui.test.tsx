@@ -254,7 +254,7 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
 
   assert(fake.calls.length === 0, '掛載 UI 時不應自動發起橋接連線');
   const workbenchTabs = root.querySelectorAll('[data-testid="character-workbench"] [role="tab"]');
-  assert(workbenchTabs.length === 7, `工作台應有 7 頁籤（含取代頂部按鈕的「採集補給」）（實際：${workbenchTabs.length}）`);
+  assert(workbenchTabs.length === 6, `工作台應有 6 頁籤（含取代頂部按鈕的「採集補給」）（實際：${workbenchTabs.length}）`);
   const mobileTabs = root.querySelectorAll('[data-testid="mobile-tabs"] [role="tab"]');
   assert(mobileTabs.length === 4, '手機版主分頁列維持 4 個分頁');
 
@@ -501,9 +501,9 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
     wineClient: client,
   });
   await flushUi();
-  assert(root.querySelector('[data-testid="wine-training-panel"]') !== null, '#tab=wine 直接切到視窗練功分頁');
+  assert(root.querySelector('[data-testid="wine-training-panel"]') !== null, '#tab=wine 直接切到練功分頁');
   const activeTab = root.querySelector('[data-testid="character-workbench"] [role="tab"][data-state="active"]');
-  assert(activeTab?.textContent?.includes('視窗練功') === true, `作用中的分頁是視窗練功（實際：${activeTab?.textContent}）`);
+  assert(activeTab?.textContent?.includes('練功') === true, `作用中的分頁是練功（實際：${activeTab?.textContent}）`);
   assert(root.querySelector('[data-testid="wine-conn-pill"]')?.textContent === '已斷線', '橋接沒開時維持已斷線');
   assert(root.querySelector('[data-testid="wine-error"]') === null, '第一次使用橋接沒開時不顯示連線錯誤');
   assert(fake.calls.length === 0, '橋接連不到時不留下請求紀錄');

@@ -164,7 +164,7 @@ export function WineGatherPanel({
       <p className="muted wine-note">
         採集循環：走到採集點、開始工作、等完成。練功補給：藥水不足或背包快滿就回村買藥賣物，再走回原地繼續。只送指令，與練功、尋路互斥。
       </p>
-      {!connected && <p className="muted" data-testid="wine-gather-offline">尚未連上視窗橋接。請先在「視窗練功」連線。</p>}
+      {!connected && <p className="muted" data-testid="wine-gather-offline">尚未連上視窗橋接。請先到「設定與診斷」連線橋接。</p>}
       <label className="wine-gather-activity">
         活動
         <select data-testid="wine-gather-activity" value={cfg.activity} disabled={running}
