@@ -107,7 +107,7 @@ export function WinePathPanel({
       <p className="muted wine-note">
         在目前畫面的地圖上點目的地，透過本機連線讓官方視窗走路。只送指令，不改規則。
       </p>
-      {!connected && <p className="muted" data-testid="wine-nav-offline">尚未連上視窗橋接。請先在「視窗練功」連線。</p>}
+      {!connected && <p className="muted" data-testid="wine-nav-offline">尚未連上視窗橋接。請先到「設定與診斷」連線橋接。</p>}
       {!map && <p className="muted" data-testid="wine-nav-empty">地圖尚未從宿主送來。</p>}
       {map && (
         <button

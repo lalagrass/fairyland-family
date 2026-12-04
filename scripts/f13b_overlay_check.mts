@@ -318,12 +318,13 @@ async function holdReplay(): Promise<void> {
     const pageErrors: string[] = [];
     page.on('pageerror', (err: Error) => pageErrors.push(err.message));
     await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-testid="nav-map"]').click();
     await page.locator('[data-testid="stage-view-mode-select"]').selectOption('modern');
     await page.locator('[data-testid="modern-host"]').waitFor({ state: 'visible' });
     await page.locator('[data-testid="modern-map-theme"]').selectOption('high-contrast');
     await page.locator('[data-testid="modern-map-theme"]').selectOption('default');
     await page.setViewportSize({ width: 390, height: 800 });
-    const stageTab = page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: '畫面' });
+    const stageTab = page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: '地圖' });
     if (await stageTab.count()) await stageTab.click();
     await page.locator('[data-testid="modern-host"]').waitFor({ state: 'visible' });
     const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);

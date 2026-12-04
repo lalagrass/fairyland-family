@@ -113,10 +113,12 @@ try {
   console.log('PASS 390 no horizontal overflow');
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.locator('[data-testid="tab-wine"]').click();
+  await page.locator('[data-testid="nav-settings"]').click();
   const urlBox = page.locator('[data-testid="wine-bridge-url"]');
   await urlBox.fill(`http://127.0.0.1:${bridgePort}`);
   await page.locator('[data-testid="wine-connect-btn"]').click();
+  await page.locator('[data-testid="nav-character"]').click();
+  await page.locator('[data-testid="tab-wine"]').click();
   await page.locator('[data-testid="wine-conn-pill"]').filter({ hasText: '已連線' }).waitFor({ timeout: 15000 });
   console.log('PASS bridge connected');
 

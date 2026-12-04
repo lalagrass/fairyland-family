@@ -74,7 +74,9 @@ function NumberField({ testId, value, change, max }: { testId: string; value: nu
 }
 
 /** F24：各戰鬥策略模式的設定與特殊怪例外。名稱與編號都由使用者輸入或取自宿主資料。 */
-export function BattleModeSettings({ skills, items, policy = DEFAULT_BATTLE_POLICY, save }: {
+export function BattleModeSettings({ part, skills, items, policy = DEFAULT_BATTLE_POLICY, save }: {
+  /** F27：battle＝強化循環、練技、例外；capture＝目標抓寵（放在「抓寵目標」步驟）。 */
+  part: 'battle' | 'capture';
   skills: StaticSkillSummary[]; items: SnapshotItem[]; policy?: BattlePolicy; save: (v: BattlePolicy) => void;
 }) {
   const { rotation, grind, capture, rules } = policy;
@@ -83,6 +85,20 @@ export function BattleModeSettings({ skills, items, policy = DEFAULT_BATTLE_POLI
   const sealIds = [...new Set([...items.map(it => it.itemId), ...(capture.sealItemId == null ? [] : [capture.sealItemId])])];
   const setRule = (index: number, patch: Partial<MonsterRule>) =>
     save({ ...policy, rules: rules.map((r, i) => i === index ? { ...r, ...patch } : r) });
+  if (part === 'capture') return <section data-testid="f24-capture"><h2>抓寵目標</h2>
+    <p className="muted">目標抓寵：沒有目標怪就逃跑；先清其他敵人；只剩目標怪時普攻壓血，到門檻丟封印石，沒有封印石就停機。名單空白時不出手。</p>
+    <div className="f10-controls">
+      <label>目標怪名稱（逗號分隔）<input data-testid="f24-targets" key={capture.targets.join()} defaultValue={capture.targets.join('、')}
+        onBlur={e => save({ ...policy, capture: { ...capture, targets: e.currentTarget.value.split(/[,，、]/) } })} /></label>
+      <label>封印石<select data-testid="f24-seal" value={capture.sealItemId ?? ''}
+        onChange={e => save({ ...policy, capture: { ...capture, sealItemId: e.target.value === '' ? null : Number(e.target.value) } })}>
+        <option value="">未指定</option>
+        {sealIds.map(id => <option key={id} value={id}>{items.find(it => it.itemId === id)?.name ?? `#${id}`}</option>)}
+      </select></label>
+      <label>目標生命低於 (%)<NumberField testId="f24-capture-hp" max={100} value={capture.hpPct}
+        change={v => save({ ...policy, capture: { ...capture, hpPct: v } })} /></label>
+    </div>
+  </section>;
   return <section data-testid="f24-battle-modes"><h2>戰鬥模式設定</h2>
     <p className="muted">強化循環：首回合與每 N 回合對自己施放強化技（0＝只在首回合），其餘主攻。</p>
     <div className="f10-controls">
@@ -103,18 +119,6 @@ export function BattleModeSettings({ skills, items, policy = DEFAULT_BATTLE_POLI
       </select></label>
       <label>攻擊魔力底限<NumberField testId="f24-mp-floor" max={1000000} value={grind.mpFloor}
         change={v => save({ ...policy, grind: { ...grind, mpFloor: v } })} /></label>
-    </div>
-    <p className="muted">目標抓寵：沒有目標怪就逃跑；先清其他敵人；只剩目標怪時普攻壓血，到門檻丟封印石，沒有封印石就停機。名單空白時不出手。</p>
-    <div className="f10-controls">
-      <label>目標怪名稱（逗號分隔）<input data-testid="f24-targets" key={capture.targets.join()} defaultValue={capture.targets.join('、')}
-        onBlur={e => save({ ...policy, capture: { ...capture, targets: e.currentTarget.value.split(/[,，、]/) } })} /></label>
-      <label>封印石<select data-testid="f24-seal" value={capture.sealItemId ?? ''}
-        onChange={e => save({ ...policy, capture: { ...capture, sealItemId: e.target.value === '' ? null : Number(e.target.value) } })}>
-        <option value="">未指定</option>
-        {sealIds.map(id => <option key={id} value={id}>{items.find(it => it.itemId === id)?.name ?? `#${id}`}</option>)}
-      </select></label>
-      <label>目標生命低於 (%)<NumberField testId="f24-capture-hp" max={100} value={capture.hpPct}
-        change={v => save({ ...policy, capture: { ...capture, hpPct: v } })} /></label>
     </div>
     <p className="muted">特殊怪例外：手動以外的任何策略都先檢查，由上到下第一條符合的生效。名稱為部分比對；名稱與敵數至少填一項。停機通知只在分頁於背景且已允許通知時送出。</p>
     {rules.map((r, i) => <div className="f10-controls" key={i}>

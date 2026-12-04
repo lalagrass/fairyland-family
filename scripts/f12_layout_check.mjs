@@ -174,14 +174,31 @@ async function show(selector) {
   await loc.waitFor({ state: 'visible', timeout: 8000 });
 }
 
-const panelsWide = [
-  ['遊戲畫面', '[data-testid="game-stage-panel"]'],
-  ['世界地圖', '[data-testid="world-map-panel"]'],
-  ['派工', '[data-testid="dispatch-panel"]'],
-  ['角色', '[data-testid="character-stats"]'],
-  ['任務卡', '[data-testid="quest-cards"]'],
-  ['事件流', '[data-testid="log"]'],
+// F27 版面：[頁面, 名稱, 目標, 先點的控制項]。
+const TAB = label => `[data-testid="character-workbench"] [role="tab"]:text-is("${label}")`;
+const panels = [
+  ['map', '遊戲畫面', '[data-testid="game-stage-panel"]'],
+  ['map', '世界地圖', '[data-testid="world-map-panel"]'],
+  ['overview', '派工', '[data-testid="dispatch-panel"]'],
+  ['character', '角色', '[data-testid="character-stats"]', TAB('總覽')],
+  ['character', '練功', '[data-testid="wine-training-panel"]', '[data-testid="tab-wine"]'],
+  ['character', '停機條件步驟', '[data-testid="char-strategy-panel"]', '[data-testid="train-step-btn-stop"]'],
+  ['character', '技能', '[data-testid="skill-panel"]', TAB('技能')],
+  ['character', '物品欄', '[data-testid="inventory-panel"]', TAB('物品欄')],
+  ['character', '視窗尋路', '[data-testid="wine-path-panel"]', '[data-testid="tab-wine-path"]'],
+  ['character', '任務卡', '[data-testid="quest-cards"]'],
+  ['settings', '系統設定', '[data-testid="f10-view-mode"]'],
+  ['settings', '本機連線與診斷', '[data-testid="wine-diagnostics"]'],
+  ['logs', '事件流', '[data-testid="log"]'],
 ];
+const PAGE_LABELS = { character: '角色', overview: '總覽', map: '地圖', logs: '紀錄' };
+
+async function goPage(id, narrow) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  if (!narrow) await page.locator(`[data-testid="nav-${id}"]`).click();
+  else if (id === 'settings') await page.locator('[data-testid="header-settings-btn"]').click();
+  else await page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: PAGE_LABELS[id] }).click();
+}
 
 let browser = null;
 try {
@@ -189,6 +206,8 @@ try {
   browser = await playwright.chromium.launch();
   page = await browser.newPage();
   page.on('pageerror', e => pageErrors.push(e.message));
+  // 回放驗收不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
 
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });
@@ -208,54 +227,19 @@ try {
     await assertNoOverflow(String(width));
     await assertCharacterSwitch(`${width}-start`);
 
-    if (narrow) {
-      const steps = [
-        ['畫面', '遊戲畫面', '[data-testid="game-stage-panel"]'],
-        ['畫面', '世界地圖', '[data-testid="world-map-panel"]'],
-        ['名冊', '派工', '[data-testid="dispatch-panel"]'],
-        ['目前角色', '角色', '[data-testid="character-stats"]'],
-        ['目前角色', '技能', '[data-testid="skill-panel"]', '[data-testid="character-workbench"] [role="tab"]:has-text("技能")'],
-        ['目前角色', '物品欄', '[data-testid="inventory-panel"]', '[data-testid="character-workbench"] [role="tab"]:has-text("物品欄")'],
-        ['目前角色', '系統設定', '[data-testid="f10-view-mode"]', '[data-testid="character-workbench"] [role="tab"]:has-text("設定")'],
-        ['目前角色', '任務卡', '[data-testid="quest-cards"]'],
-        ['目前角色', '視窗練功', '[data-testid="wine-training-panel"]', '[data-testid="tab-wine"]'],
-        ['目前角色', '視窗尋路', '[data-testid="wine-path-panel"]', '[data-testid="tab-wine-path"]'],
-        ['事件流', '事件流', '[data-testid="log"]'],
-      ];
-      for (const [tab, name, selector, sub] of steps) {
-        await page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: tab }).click();
-        if (sub) await page.locator(sub).click();
-        await show(selector);
-        await check(await page.locator(selector).isVisible(), `${width}：${name} 點得到`, `panel-${width}-${name}`);
-        await assertCharacterSwitch(`${width}-${name}`);
-        await assertNoOverflow(`${width}-${name}`);
-        await assertTargets(`${width}-${name}`);
-      }
-    } else {
-      for (const [name, selector] of panelsWide) {
-        await show(selector);
-        await check(await page.locator(selector).isVisible(), `${width}：${name} 點得到`, `panel-${width}-${name}`);
-        await assertCharacterSwitch(`${width}-${name}`);
-        await assertNoOverflow(`${width}-${name}`);
-      }
-      await page.locator('[data-testid="character-workbench"] [role="tab"]:has-text("技能")').click();
-      await show('[data-testid="skill-panel"]');
-      await check(await page.locator('[data-testid="skill-panel"]').isVisible(), `${width}：技能 點得到`, `panel-${width}-技能`);
-      await page.locator('[data-testid="character-workbench"] [role="tab"]:has-text("物品欄")').click();
-      await show('[data-testid="inventory-panel"]');
-      await check(await page.locator('[data-testid="inventory-panel"]').isVisible(), `${width}：物品欄 點得到`, `panel-${width}-物品欄`);
-      await page.locator('[data-testid="character-workbench"] [role="tab"]:has-text("設定")').click();
-      await show('[data-testid="f10-view-mode"]');
-      await check(await page.locator('[data-testid="f10-view-mode"]').isVisible(), `${width}：系統設定 點得到`, `panel-${width}-設定`);
-      await page.locator('[data-testid="tab-wine"]').click();
-      await show('[data-testid="wine-training-panel"]');
-      await check(await page.locator('[data-testid="wine-training-panel"]').isVisible(), `${width}：視窗練功 點得到`, `panel-${width}-視窗練功`);
-      await page.locator('[data-testid="tab-wine-path"]').click();
-      await show('[data-testid="wine-path-panel"]');
-      await check(await page.locator('[data-testid="wine-path-panel"]').isVisible(), `${width}：視窗尋路 點得到`, `panel-${width}-視窗尋路`);
-      await assertTargets(`${width}-panels`);
-      await assertNoOverflow(`${width}-panels`);
+    for (const [pageId, name, selector, sub] of panels) {
+      // 寬螢幕的事件流固定在右欄，導覽列的「紀錄」頁在手機才需要切換。
+      await goPage(pageId, narrow);
+      if (sub) await page.locator(sub).click();
+      await show(selector);
+      await check(await page.locator(selector).first().isVisible(), `${width}：${name} 點得到`, `panel-${width}-${name}`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await assertCharacterSwitch(`${width}-${name}`);
+      await assertNoOverflow(`${width}-${name}`);
+      if (narrow) await assertTargets(`${width}-${name}`);
     }
+    if (!narrow) await assertTargets(`${width}-panels`);
+    await goPage('character', narrow);
 
     const second = page.locator('[data-testid="f10-member-char_f12_b"]');
     const enabled = await second.isEnabled();

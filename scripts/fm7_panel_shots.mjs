@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = '/tmp/fm7-panels';
-const port = 3100;
+const port = 3131;
 const base = `http://127.0.0.1:${port}/family/?replay=1`;
 
 mkdirSync(outDir, { recursive: true });
@@ -42,7 +42,7 @@ if (!playwright?.chromium) {
   process.exit(2);
 }
 
-const vite = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], {
+const vite = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
   cwd: root,
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -73,6 +73,8 @@ try {
   await waitForServer();
   const browser = await playwright.chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // 回放驗收不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="character-stats"]', { timeout: 15000 });
   await page.evaluate(async () => {
@@ -109,6 +111,9 @@ try {
   await page.locator('[data-testid="log"]').waitFor();
   await tab('總覽').focus();
   await page.keyboard.press('ArrowRight');
+  await activePane('練功').waitFor();
+  await assertNoOverflow(1280);
+  await page.keyboard.press('ArrowRight');
   await activePane('技能').waitFor();
   await assertNoOverflow(1280);
   await page.keyboard.press('ArrowRight');
@@ -133,18 +138,19 @@ try {
     throw new Error('360px 的背包／倉庫應上下排列');
   }
   await page.screenshot({ path: path.join(outDir, 'mobile-360-inventory.png'), fullPage: true });
-  await tab('設定').click();
-  await activePane('設定').waitFor();
+  await tab('練功').click();
+  await activePane('練功').waitFor();
   await assertNoOverflow(360);
-  await page.screenshot({ path: path.join(outDir, 'mobile-360-settings.png'), fullPage: true });
-  await page.getByRole('tab', { name: /名冊/ }).click();
+  await page.screenshot({ path: path.join(outDir, 'mobile-360-training.png'), fullPage: true });
+  const mobileTab = name => page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: name });
+  await mobileTab('總覽').click();
   await workbench.waitFor({ state: 'hidden' });
   await page.locator('[data-testid="family-bar"]').waitFor();
   await assertNoOverflow(360);
-  await page.getByRole('tab', { name: '目前角色', exact: true }).click();
-  await activePane('設定').waitFor();
+  await mobileTab('角色').click();
+  await activePane('練功').waitFor();
   await browser.close();
-  console.log(`FM7 screenshots: ${outDir}/desktop-1280.png ${outDir}/mobile-360-inventory.png ${outDir}/mobile-360-settings.png`);
+  console.log(`FM7 screenshots: ${outDir}/desktop-1280.png ${outDir}/mobile-360-inventory.png ${outDir}/mobile-360-training.png`);
 } catch (err) {
   console.error('待實機確認：截圖腳本沒有跑完。');
   console.error(err instanceof Error ? err.message : err);

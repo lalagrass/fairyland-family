@@ -217,14 +217,14 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   assert(root.querySelector('[data-testid="inventory"]') !== null, '右側物品摘要還在');
 
   suite('F1: 切換工作台頁籤不發送動作，更新快照不重置所選頁籤');
-  const settings = await selectPage('設定');
-  assert(settings?.textContent?.includes(snapMsg.snapshot.character.name) === true, '設定屬於目前快照的角色');
+  const settings = await selectPage('練功');
+  assert(settings?.textContent?.includes(snapMsg.snapshot.character.name) === true, '角色策略設定（併入練功）屬於目前快照的角色');
   assert(actions.length === 0, '切換四個工作台頁籤與清單排序、篩選都不送出動作');
   const updated = JSON.parse(JSON.stringify(snapMsg));
   updated.snapshot.character.name = '另一份角色快照';
   ui.render(applyMessage(s, updated, 30), 'RUNNING', aux);
   assert(settings?.getAttribute('data-state') === 'active' && settings.textContent?.includes('另一份角色快照') === true,
-    '刷新快照後維持設定頁並顯示目前角色');
+    '刷新快照後維持練功頁並顯示目前角色');
   await selectPage('物品欄');
   assert(filter?.value === '生命', '返回物品欄時保留篩選');
   win.close();

@@ -106,7 +106,7 @@ export function WineRosterCard({ client, onOpen, problem = false }: { client: Wi
       data-state={card.state}
       data-source="official"
       data-status={problem ? 'attention' : card.state === 'training' ? 'training' : 'idle'}
-      aria-label="官方視窗角色，開啟視窗練功面板"
+      aria-label="官方視窗角色，開啟練功分頁"
       onClick={onOpen}
     >
       <span className="wine-roster-thumb" data-testid="wine-roster-thumb">
@@ -129,7 +129,7 @@ export function WineRosterCard({ client, onOpen, problem = false }: { client: Wi
         ))}
         {card.state === 'offline' || card.state === 'connecting' ? (
           <span className="muted" data-testid="wine-roster-offline">
-            {card.state === 'offline' ? '尚未建立本機連線，點此到視窗練功連線。' : '正在建立本機連線…'}
+            {card.state === 'offline' ? '尚未建立本機連線，到「設定與診斷」連線橋接。' : '正在建立本機連線…'}
           </span>
         ) : (
           <>

@@ -182,6 +182,7 @@ try {
     setInterval(apply, 200);
   });
 
+  await page.locator('[data-testid="nav-overview"]').click();
   const rows = page.locator('[data-testid="dispatch-row"]');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="dispatch-row"]').length === 2, null, { timeout: 10000 }).catch(() => {});
   await check((await rows.count()) === 2, `1280px：派工面板列出兩位成員（${await rows.count()}）`, 'desktop-1280');

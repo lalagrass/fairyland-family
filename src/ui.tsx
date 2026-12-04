@@ -478,6 +478,8 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
     try { storage = typeof localStorage === 'undefined' ? null : localStorage; } catch { storage = null; }
     return createGatherRunner(wineClient, storage);
   }, [wineClient]);
+  const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null);
+  const [diagSlot, setDiagSlot] = useState<HTMLDivElement | null>(null);
   const [watchCharacterId, setWatchCharacterId] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -689,6 +691,89 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
   const sceneTitle = state.location ? `${state.location.mapName ?? state.location.mapId}` : '（未知）';
   const invUsed = c ? c.inventoryCount ?? state.inventory.reduce((sum, i) => sum + i.count, 0) : 0;
 
+  const charStrategyPanel = (() => {
+    const targetCid = state.characterId;
+    if (!targetCid || !c) {
+      return (
+        <section data-testid="char-strategy-panel">
+          <h2>角色策略設定</h2>
+          <p className="muted">收到角色快照後才可調整設定。</p>
+        </section>
+      );
+    }
+    const charCfg = aux.charStrategies?.[targetCid] ?? DEFAULT_CHARACTER_STRATEGY;
+    return (
+      <section data-testid="char-strategy-panel">
+        <h2>{`角色策略設定（${c?.name ?? targetCid}${devMode && aux.coordinatorMode ? `｜協調器：${aux.coordinatorMode}` : ''}）`}</h2>
+        <div className="row">
+          <span className="k">低血撤退</span>
+          <select
+            aria-label="低血撤退門檻"
+            data-testid="char-lowhp-select"
+            value={String(charCfg.lowHpRetreatPct)}
+            onChange={e =>
+              handleAction({
+                kind: 'CHAR_STRATEGY_UPDATE',
+                characterId: targetCid,
+                patch: { lowHpRetreatPct: Number(e.currentTarget.value) },
+                label: `${c?.name ?? targetCid} 低血撤退設為 ${e.currentTarget.value}%`,
+              })
+            }
+          >
+            <option value="0">關閉</option>
+            <option value="15">15%</option>
+            <option value="25">25% (預設)</option>
+            <option value="40">40%</option>
+            <option value="60">60%</option>
+          </select>
+          <span className="k">滿包策略</span>
+          <select
+            aria-label="滿包處理方式"
+            data-testid="char-bagfull-select"
+            value={charCfg.bagFullPolicy}
+            onChange={e =>
+              handleAction({
+                kind: 'CHAR_STRATEGY_UPDATE',
+                characterId: targetCid,
+                patch: { bagFullPolicy: e.currentTarget.value as BagFullPolicy },
+                label: `${c?.name ?? targetCid} 滿包策略設為 ${e.currentTarget.value}`,
+              })
+            }
+          >
+            <option value="STOP">停下來</option>
+            <option value="NOTIFY">背景提醒</option>
+            <option value="SELL">提示回店整理</option>
+          </select>
+        </div>
+        <div className="row">
+          <span className="k">低飽食提醒</span>
+          <select
+            aria-label="低飽食休息提醒"
+            data-testid="char-satiety-select"
+            value={String(charCfg.autoRestMinSatiety)}
+            onChange={e =>
+              handleAction({
+                kind: 'CHAR_STRATEGY_UPDATE',
+                characterId: targetCid,
+                patch: { autoRestMinSatiety: Number(e.currentTarget.value) },
+                label: `${c?.name ?? targetCid} 低飽食門檻設為 ${e.currentTarget.value}`,
+              })
+            }
+          >
+            <option value="0">關閉</option>
+            <option value="20">20 以下提醒</option>
+            <option value="40">40 以下提醒</option>
+          </select>
+          {aux.modules && aux.modules.length > 0 && (
+            <span className="muted" data-testid="automation-modules-list">
+              {`模組 ${aux.modules.length} 個`}
+            </span>
+          )}
+        </div>
+      </section>
+    );
+  })();
+
   const switchView = (characterId: string, label: string) => {
     setWatchCharacterId(null);
     if (characterId !== viewedId) handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId }, label));
@@ -725,7 +810,8 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
   if (aux.chain && isProblemStop(aux.chain.stopReason)) {
     attention.push({ key: 'chain', text: aux.chain.text, fix: () => setPage('character') });
   }
-  if (wineReason) attention.push({ key: 'official', text: `官方視窗：${wineReason}`, fix: () => openWorkbench('wine') });
+  if (wineReason) attention.push({ key: 'official', text: `官方視窗：${wineReason}`,
+    fix: () => wineSnap.connState === 'DISCONNECTED' ? setPage('settings') : openWorkbench('wine') });
   const queueEmpty = activeQueue.jobs.length === 0 && activeQueue.phase === 'IDLE' && !activeQueue.stopReason;
 
   return (
@@ -1079,12 +1165,12 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               <h2>目前角色工作台</h2>
               {c && <span className="muted">{c.name ?? state.characterId}</span>}
             </div>
+            <div ref={setCardSlot} data-testid="train-card-slot" />
             <Tabs.List className="workbench-tabs" aria-label="目前角色工作台">
               <Tabs.Trigger value="overview" className="item">總覽</Tabs.Trigger>
+              <Tabs.Trigger value="wine" className="item" data-testid="tab-wine">練功</Tabs.Trigger>
               <Tabs.Trigger value="skills" className="item">技能</Tabs.Trigger>
               <Tabs.Trigger value="inventory" className="item">物品欄</Tabs.Trigger>
-              <Tabs.Trigger value="settings" className="item">設定</Tabs.Trigger>
-              <Tabs.Trigger value="wine" className="item" data-testid="tab-wine">視窗練功</Tabs.Trigger>
               <Tabs.Trigger value="path" className="item" data-testid="tab-wine-path">視窗尋路</Tabs.Trigger>
               <Tabs.Trigger value="gather" className="item" data-testid="tab-wine-gather">採集補給</Tabs.Trigger>
             </Tabs.List>
@@ -1147,10 +1233,6 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               </section>
             </Tabs.Content>
             <Tabs.Content value="skills" forceMount className="workbench-pane">
-              {viewedId && <SkillPriorities skills={state.staticData?.skills ?? []} policy={charConfig.skillPolicy}
-                save={skillPolicy => saveCharacterPolicy({ skillPolicy })} />}
-              {viewedId && <BattleModeSettings key={viewedId} skills={state.staticData?.skills ?? []} items={state.inventory}
-                policy={charConfig.battlePolicy} save={battlePolicy => saveCharacterPolicy({ battlePolicy })} />}
               <SkillPanel skills={state.staticData?.skills ?? []} workSkills={c?.workSkills}
                 points={snap?.gatherPoints.points} characterName={c?.name ?? viewedId} devMode={devMode} />
             </Tabs.Content>
@@ -1223,95 +1305,26 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                   </section>
                 </div>
               </ItemMoveRoot>
-              {viewedId && <InventoryRules items={state.inventory} policy={charConfig.inventoryPolicy}
-                save={inventoryPolicy => saveCharacterPolicy({ inventoryPolicy })} />}
-            </Tabs.Content>
-            <Tabs.Content value="settings" forceMount className="workbench-pane">
-              {(() => {
-                const targetCid = state.characterId;
-                if (!targetCid || !c) {
-                  return (
-                    <section data-testid="char-strategy-panel">
-                      <h2>角色策略設定</h2>
-                      <p className="muted">收到角色快照後才可調整設定。</p>
-                    </section>
-                  );
-                }
-                const charCfg = aux.charStrategies?.[targetCid] ?? DEFAULT_CHARACTER_STRATEGY;
-                return (
-                  <section data-testid="char-strategy-panel">
-                    <h2>{`角色策略設定（${c?.name ?? targetCid}${devMode && aux.coordinatorMode ? `｜協調器：${aux.coordinatorMode}` : ''}）`}</h2>
-                    <div className="row">
-                      <span className="k">低血撤退</span>
-                      <select
-                        aria-label="低血撤退門檻"
-                        data-testid="char-lowhp-select"
-                        value={String(charCfg.lowHpRetreatPct)}
-                        onChange={e =>
-                          handleAction({
-                            kind: 'CHAR_STRATEGY_UPDATE',
-                            characterId: targetCid,
-                            patch: { lowHpRetreatPct: Number(e.currentTarget.value) },
-                            label: `${c?.name ?? targetCid} 低血撤退設為 ${e.currentTarget.value}%`,
-                          })
-                        }
-                      >
-                        <option value="0">關閉</option>
-                        <option value="15">15%</option>
-                        <option value="25">25% (預設)</option>
-                        <option value="40">40%</option>
-                        <option value="60">60%</option>
-                      </select>
-                      <span className="k">滿包策略</span>
-                      <select
-                        aria-label="滿包處理方式"
-                        data-testid="char-bagfull-select"
-                        value={charCfg.bagFullPolicy}
-                        onChange={e =>
-                          handleAction({
-                            kind: 'CHAR_STRATEGY_UPDATE',
-                            characterId: targetCid,
-                            patch: { bagFullPolicy: e.currentTarget.value as BagFullPolicy },
-                            label: `${c?.name ?? targetCid} 滿包策略設為 ${e.currentTarget.value}`,
-                          })
-                        }
-                      >
-                        <option value="STOP">停下來</option>
-                        <option value="NOTIFY">背景提醒</option>
-                        <option value="SELL">提示回店整理</option>
-                      </select>
-                    </div>
-                    <div className="row">
-                      <span className="k">低飽食提醒</span>
-                      <select
-                        aria-label="低飽食休息提醒"
-                        data-testid="char-satiety-select"
-                        value={String(charCfg.autoRestMinSatiety)}
-                        onChange={e =>
-                          handleAction({
-                            kind: 'CHAR_STRATEGY_UPDATE',
-                            characterId: targetCid,
-                            patch: { autoRestMinSatiety: Number(e.currentTarget.value) },
-                            label: `${c?.name ?? targetCid} 低飽食門檻設為 ${e.currentTarget.value}`,
-                          })
-                        }
-                      >
-                        <option value="0">關閉</option>
-                        <option value="20">20 以下提醒</option>
-                        <option value="40">40 以下提醒</option>
-                      </select>
-                      {aux.modules && aux.modules.length > 0 && (
-                        <span className="muted" data-testid="automation-modules-list">
-                          {`模組 ${aux.modules.length} 個`}
-                        </span>
-                      )}
-                    </div>
-                  </section>
-                );
-              })()}
             </Tabs.Content>
             <Tabs.Content value="wine" forceMount className="workbench-pane">
-              <WineTrainingPanel client={wineClient} active={workbenchTab === 'wine'} autoConnect gatherRunner={gatherRunner} />
+              <WineTrainingPanel client={wineClient} active={workbenchTab === 'wine' || page === 'settings'} autoConnect
+                gatherRunner={gatherRunner} cardSlot={cardSlot} diagSlot={diagSlot}
+                onOpenSettings={() => setPage('settings')} scopeName={c?.name ?? viewedId}
+                stepExtras={{
+                  battle: viewedId && <>
+                    <SkillPriorities skills={state.staticData?.skills ?? []} policy={charConfig.skillPolicy}
+                      save={skillPolicy => saveCharacterPolicy({ skillPolicy })} />
+                    <BattleModeSettings part="battle" key={viewedId} skills={state.staticData?.skills ?? []} items={state.inventory}
+                      policy={charConfig.battlePolicy} save={battlePolicy => saveCharacterPolicy({ battlePolicy })} />
+                  </>,
+                  heal: viewedId && <InventoryRules items={state.inventory} policy={charConfig.inventoryPolicy}
+                    save={inventoryPolicy => saveCharacterPolicy({ inventoryPolicy })} />,
+                  capture: viewedId && <BattleModeSettings part="capture" key={viewedId} skills={state.staticData?.skills ?? []}
+                    items={state.inventory} policy={charConfig.battlePolicy}
+                    save={battlePolicy => saveCharacterPolicy({ battlePolicy })} />,
+                  stop: charStrategyPanel,
+                }}
+              />
             </Tabs.Content>
             <Tabs.Content value="path" forceMount className="workbench-pane">
               <WinePathPanel client={wineClient} active={workbenchTab === 'path'} map={pathMapFromSnapshot(snap)} />
@@ -1918,6 +1931,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
           </div>
           <div className="page page-settings" data-testid="page-settings" hidden={page !== 'settings'}>
             <h2 className="page-title">{PAGE_TITLES.settings}</h2>
+              <div ref={setDiagSlot} data-testid="wine-diag-slot" />
               <section data-testid="f10-system"><h2>系統設定</h2>
                 <div className="f10-controls">
                   <label>角色檢視模式<select data-testid="f10-view-mode" disabled={!viewedId}
