@@ -19,7 +19,7 @@ const columns = [
   helper.accessor('reqLevel', { header: '需求等級' }),
 ];
 
-export function SkillPanel(props: { skills: StaticSkillSummary[]; workSkills?: Record<number, number>; points?: SnapshotGatherPoint[]; characterName?: string | null }) {
+export function SkillPanel(props: { skills: StaticSkillSummary[]; workSkills?: Record<number, number>; points?: SnapshotGatherPoint[]; characterName?: string | null; devMode?: boolean }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [filter, setFilter] = useState('');
   const parentRef = React.useRef<HTMLDivElement>(null);
@@ -84,7 +84,7 @@ export function SkillPanel(props: { skills: StaticSkillSummary[]; workSkills?: R
                   style={{ position: 'absolute', top: vrow.start, left: 0, right: 0 }}
                 >
                   <b>{skill.name}</b>
-                  <span className="muted">{` ${skill.kind}　MP ${skill.mpCost}　${skill.targetScope}${skill.reqLevel != null ? `　Lv.${skill.reqLevel}` : ''}　說明：快照沒有這欄`}</span>
+                  <span className="muted">{` ${skill.kind}　MP ${skill.mpCost}　${skill.targetScope}${skill.reqLevel != null ? `　Lv.${skill.reqLevel}` : ''}${props.devMode ? '　說明：快照沒有這欄' : ''}`}</span>
                 </div>
               );
             })}

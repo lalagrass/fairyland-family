@@ -3,6 +3,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Tabs from '@radix-ui/react-tabs';
+import { Badge, Callout, SegmentedControl, Theme } from '@radix-ui/themes';
+import { FAMILY_THEME } from './shell/theme';
+import { ROSTER_STATUS_LABEL, isProblemStop, memberStatus, wineProblem } from './shell/attention';
 import { workbenchTabFromLocation, type WorkbenchTab } from './workbenchTab';
 import type {
   PluginCommand,
@@ -57,7 +60,7 @@ import { WineTrainingPanel } from './panels/WineTrainingPanel';
 import { WinePathPanel } from './panels/WinePathPanel';
 import { WineRosterCard } from './panels/WineRosterCard';
 import { WineGatherPanel, createGatherRunner } from './panels/WineGatherPanel';
-import { WineBridgeClient } from './wine/wineBridgeClient';
+import { WineBridgeClient, loadSavedWineBridgeSettings } from './wine/wineBridgeClient';
 import { pathMapFromSnapshot } from './wine/pathfinding';
 import { QuestCards } from './panels/QuestCards';
 import { ShopBuyList } from './panels/ShopBuyList';
@@ -257,7 +260,29 @@ interface AppProps {
   strategyRef: React.RefObject<HTMLSelectElement | null>;
 }
 
-type MobileTab = 'stage' | 'roster' | 'active' | 'feed';
+type Page = 'character' | 'overview' | 'map' | 'logs' | 'settings';
+const PAGES: ReadonlyArray<{ id: Page; label: string; glyph: string }> = [
+  { id: 'character', label: '角色', glyph: '人' },
+  { id: 'overview', label: '總覽', glyph: '家' },
+  { id: 'map', label: '地圖', glyph: '圖' },
+  { id: 'logs', label: '紀錄', glyph: '記' },
+  { id: 'settings', label: '設定', glyph: '設' },
+];
+const PAGE_TITLES: Record<Page, string> = { character: '角色', overview: '家族總覽', map: '地圖', logs: '紀錄', settings: '設定與診斷' };
+type RosterFilter = 'all' | 'game' | 'official';
+
+/** HP／MP 細條。沒有數值就不畫，不補值。 */
+function VitalBar({ kind, pct, text }: { kind: 'hp' | 'mp'; pct: number | null; text: string }) {
+  if (pct === null) return null;
+  const width = Math.min(100, Math.max(0, pct));
+  return (
+    <div className={`vital vital-${kind}`} data-testid={`roster-${kind}`} title={text}>
+      <span>{kind.toUpperCase()}</span>
+      <span className="vital-track"><span className="vital-fill" style={{ width: `${width.toFixed(0)}%` }} /></span>
+    </div>
+  );
+}
+const ratio = (v?: number | null, max?: number | null): number | null => (v == null || !max ? null : (v / max) * 100);
 
 function QuestChainControls({
   running,
@@ -428,18 +453,26 @@ function QuestChainControls({
 function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }: AppProps) {
   const [inputValue, setInputValue] = useState('');
   const [inputErr, setInputErr] = useState('');
-  const [mobileTab, setMobileTab] = useState<MobileTab>('active');
+  const [page, setPage] = useState<Page>('character');
+  const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all');
+  const [openMember, setOpenMember] = useState<string | null>(null);
   const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>(() => workbenchTabFromLocation() ?? 'overview');
   useEffect(() => {
     const onHash = () => {
       const t = workbenchTabFromLocation();
-      if (t) setWorkbenchTab(t);
+      if (t) { setWorkbenchTab(t); setPage('character'); }
     };
     globalThis.addEventListener?.('hashchange', onHash);
     return () => globalThis.removeEventListener?.('hashchange', onHash);
   }, []);
   const defaultWineClient = useMemo(() => new WineBridgeClient(), []);
   const wineClient = aux.wineClient ?? defaultWineClient;
+  const [wineSnap, setWineSnap] = useState(() => wineClient.getSnapshot());
+  useEffect(() => {
+    setWineSnap(wineClient.getSnapshot());
+    return wineClient.subscribe(setWineSnap);
+  }, [wineClient]);
+  const openWorkbench = (tab: WorkbenchTab) => { setWorkbenchTab(tab); setPage('character'); };
   const gatherRunner = useMemo(() => {
     let storage: Storage | null = null;
     try { storage = typeof localStorage === 'undefined' ? null : localStorage; } catch { storage = null; }
@@ -656,8 +689,48 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
   const sceneTitle = state.location ? `${state.location.mapName ?? state.location.mapId}` : '（未知）';
   const invUsed = c ? c.inventoryCount ?? state.inventory.reduce((sum, i) => sum + i.count, 0) : 0;
 
+  const switchView = (characterId: string, label: string) => {
+    setWatchCharacterId(null);
+    if (characterId !== viewedId) handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId }, label));
+  };
+
+  const rosterRows = state.members.map(m => {
+    const isActive = m.characterId === activeMemberId;
+    const queue = aux.queues?.[m.characterId] ?? (isActive ? aux.queue : undefined);
+    const dispatch = aux.dispatches?.find(record => record.characterId === m.characterId);
+    const full = m.characterId === state.characterId ? c : aux.characterStates?.[m.characterId]?.character;
+    return {
+      m, isActive, queue, full,
+      ...memberStatus({ inBattle: m.inBattle, workLabel: m.activeWork?.label ?? null, queue, dispatch }),
+    };
+  });
+
+  let hasSavedWine = false;
+  try { hasSavedWine = loadSavedWineBridgeSettings(typeof localStorage === 'undefined' ? null : localStorage).hasSaved; } catch { /* 私密模式 */ }
+  const wineReason = wineProblem(wineSnap, hasSavedWine, Date.now());
+  const attention: Array<{ key: string; text: string; fix: () => void }> = rosterRows
+    .filter(row => row.status === 'attention')
+    .map(row => ({
+      key: row.m.characterId,
+      text: `${row.m.name ?? row.m.characterId}：${row.doing}`,
+      fix: () => {
+        switchView(row.m.characterId, `切換視角 ${row.m.name ?? row.m.characterId}`);
+        openWorkbench('overview');
+      },
+    }));
+  if (rosterRows.length === 0 && c) {
+    const solo = memberStatus({ inBattle: c.inBattle, workLabel: c.activeWork?.label ?? null, queue: aux.queue, dispatch: viewedDispatch });
+    if (solo.status === 'attention') attention.push({ key: 'solo', text: `${c.name ?? state.characterId}：${solo.doing}`, fix: () => openWorkbench('overview') });
+  }
+  if (aux.chain && isProblemStop(aux.chain.stopReason)) {
+    attention.push({ key: 'chain', text: aux.chain.text, fix: () => setPage('character') });
+  }
+  if (wineReason) attention.push({ key: 'official', text: `官方視窗：${wineReason}`, fix: () => openWorkbench('wine') });
+  const queueEmpty = activeQueue.jobs.length === 0 && activeQueue.phase === 'IDLE' && !activeQueue.stopReason;
+
   return (
-    <div className="family-shell">
+    <Theme {...FAMILY_THEME}>
+    <div className="family-shell" data-page={page}>
       <header>
         <h1>童話家族</h1>
         <span className={`pill ${running ? 'run' : 'stop'}`} data-testid="conn-status">
@@ -783,38 +856,8 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-          <button
-            type="button"
-            className={`item ${workbenchTab === 'wine' ? 'tab-active' : ''}`}
-            data-testid="header-wine-btn"
-            onClick={() => {
-              setWorkbenchTab('wine');
-              setMobileTab('active');
-            }}
-          >
-            視窗練功
-          </button>
-          <button
-            type="button"
-            className={`item ${workbenchTab === 'path' ? 'tab-active' : ''}`}
-            data-testid="header-wine-path-btn"
-            onClick={() => {
-              setWorkbenchTab('path');
-              setMobileTab('active');
-            }}
-          >
-            視窗尋路
-          </button>
-          <button
-            type="button"
-            className={`item ${workbenchTab === 'gather' ? 'tab-active' : ''}`}
-            data-testid="header-wine-gather-btn"
-            onClick={() => {
-              setWorkbenchTab('gather');
-              setMobileTab('active');
-            }}
-          >
-            採集補給
+          <button type="button" className="item mobile-only" data-testid="header-settings-btn" onClick={() => setPage('settings')}>
+            設定
           </button>
           {notifyPerm !== 'unsupported' && (
             <button
@@ -829,47 +872,26 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
         </div>
       </header>
 
-      {state.members.length > 0 && <nav className="f10-members" aria-label="切換家族角色">
-        {state.members.map(member => <button type="button" className="item" key={member.characterId}
-          data-testid={`f10-member-${member.characterId}`} aria-pressed={viewedId === member.characterId}
-          disabled={!running}
-          onClick={() => {
-            setWatchCharacterId(null);
-            if (member.characterId !== viewedId) handleAction(cmdAction(
-              { type: 'SWITCH_VIEW_CHARACTER', characterId: member.characterId }, `切換視角 ${member.name ?? member.characterId}`,
-            ));
-          }}>{member.name ?? member.characterId}</button>)}
-      </nav>}
-      <Tabs.Root value={mobileTab} onValueChange={v => setMobileTab(v as MobileTab)}>
+      {attention.length > 0 && (
+        <Callout.Root color="amber" size="1" className="attention" role="alert" data-testid="attention-bar">
+          <div className="attention-list">
+            <strong>需要處理</strong>
+            {attention.map(item => (
+              <button type="button" className="item" key={item.key} data-testid="attention-item" data-attention={item.key} onClick={item.fix}>
+                {item.text}
+              </button>
+            ))}
+          </div>
+        </Callout.Root>
+      )}
+
+      <Tabs.Root value={page} onValueChange={v => setPage(v as Page)}>
         <Tabs.List className="mobile-tabs" data-testid="mobile-tabs" aria-label="手機版分頁切換">
-          <Tabs.Trigger
-            value="stage"
-            className={`item ${mobileTab === 'stage' ? 'tab-active' : ''}`}
-            onClick={() => setMobileTab('stage')}
-          >
-            畫面
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="roster"
-            className={`item ${mobileTab === 'roster' ? 'tab-active' : ''}`}
-            onClick={() => setMobileTab('roster')}
-          >
-            {`名冊 (${state.members.length})`}
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="active"
-            className={`item ${mobileTab === 'active' ? 'tab-active' : ''}`}
-            onClick={() => setMobileTab('active')}
-          >
-            目前角色
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="feed"
-            className={`item ${mobileTab === 'feed' ? 'tab-active' : ''}`}
-            onClick={() => setMobileTab('feed')}
-          >
-            事件流
-          </Tabs.Trigger>
+          {PAGES.filter(p => p.id !== 'settings').map(p => (
+            <Tabs.Trigger key={p.id} value={p.id} className={`item ${page === p.id ? 'tab-active' : ''}`} onClick={() => setPage(p.id)}>
+              {p.label}
+            </Tabs.Trigger>
+          ))}
         </Tabs.List>
       </Tabs.Root>
 
@@ -911,169 +933,142 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
         </section>
       )}
 
-      <div className="layout-grid">
-        {/* 中上欄（手機分頁：畫面）：PixiJS 原版＋新外觀畫面（支援 F14 單一／並排切換） */}
-        <div className={`col col-stage ${mobileTab !== 'stage' ? 'col-hidden-mobile' : ''}`}>
-          <MultiGameViewport
-            state={state}
-            characterStates={aux.characterStates}
-            watchCharacterId={effectiveWatchId}
-            onSelectWatchCharacter={id => setWatchCharacterId(id)}
-            onSwitchHostCharacter={id => {
-              const name = state.members.find(m => m.characterId === id)?.name ?? id;
-              setWatchCharacterId(id);
-              handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId: id }, `並排畫面：設為主視角 ${name}`));
-            }}
-            onWatchChange={aux.setMultiViewWatch}
-            appearances={aux.appearances}
-            viewModes={aux.viewModes}
-            onSetViewMode={(characterId, viewMode) =>
-              handleAction({ kind: 'CHAR_VIEWMODE_UPDATE', characterId, viewMode, label: `${characterId} 地圖顯示改為${viewMode === 'modern' ? '現代' : '原版'}` })
-            }
-            running={running}
-          />
-          <WorldMapPanel
-            graph={state.staticData?.portalGraph ?? null}
-            characters={worldMapCharacters(
-              state.members,
-              state.characterId,
-              state.characterId && state.location
-                ? { characterId: state.characterId, name: c?.name ?? null, mapId: state.location.mapId }
-                : null,
-            )}
-            route={aux.nav.route}
-            running={running}
-            onSelectCharacter={id => {
-              const name = state.members.find(m => m.characterId === id)?.name ?? id;
-              handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId: id }, `世界地圖：切換視角 ${name}`));
-            }}
-            onMoveTo={(mapId, name) =>
-              handleAction({ kind: 'NAV', goal: { kind: 'MAP', mapId, name }, label: `世界地圖：移動到 ${name}` })
-            }
-          />
-        </div>
+      <div className="shell-grid">
+        <nav className="nav-rail" data-testid="nav-rail" aria-label="主要頁面">
+          {PAGES.map(p => (
+            <button key={p.id} type="button" className={`item rail-btn rail-${p.id}`} data-testid={`nav-${p.id}`}
+              aria-current={page === p.id ? 'page' : undefined} onClick={() => setPage(p.id)}>
+              <span className="rail-glyph" aria-hidden="true">{p.glyph}</span>
+              <span>{p.label}</span>
+            </button>
+          ))}
+        </nav>
 
-        {/* 左欄：家族成員名冊 */}
-        <div className={`col col-roster ${mobileTab !== 'roster' ? 'col-hidden-mobile' : ''}`}>
-          <section data-testid="family-bar">
-            <h2>{`家族成員（${state.members.length}/${maxSlots}）`}</h2>
-            {state.members.length === 0 ? (
-              <div className="muted">（尚未收到家族成員資料）</div>
-            ) : (
-              state.members.map(m => {
-                const isActive = m.characterId === activeMemberId;
-                const isWatched = m.characterId === effectiveWatchId;
-                const q = aux.queues?.[m.characterId] ?? (isActive ? aux.queue : undefined);
-                const qText = q && (q.phase !== 'IDLE' || q.jobs.length > 0 || q.stopReason) ? q.text : '工作佇列：閒置';
+        <aside className="col col-roster" data-testid="roster" data-filter={rosterFilter}>
+          <div className="roster-head">
+            <h2>{state.members.length > 0 ? `名冊（${state.members.length}/${maxSlots}）` : '名冊'}</h2>
+            <SegmentedControl.Root size="1" value={rosterFilter} onValueChange={v => setRosterFilter(v as RosterFilter)} data-testid="roster-filter">
+              <SegmentedControl.Item value="all" data-testid="roster-filter-all">全部</SegmentedControl.Item>
+              <SegmentedControl.Item value="game" data-testid="roster-filter-game">遊戲</SegmentedControl.Item>
+              <SegmentedControl.Item value="official" data-testid="roster-filter-official">官方</SegmentedControl.Item>
+            </SegmentedControl.Root>
+          </div>
+          <div className="roster-list">
+            <div className="roster-group" data-testid="family-bar" hidden={rosterFilter === 'official'}>
+              {rosterRows.length === 0 && !c && <div className="muted">尚無遊戲角色</div>}
+              {rosterRows.length === 0 && c && (() => {
+                // 宿主沒有給家族清單時，名冊仍列出目前視角角色。
+                const dispatch = viewedDispatch;
+                const st = memberStatus({ inBattle: c.inBattle, workLabel: c.activeWork?.label ?? null, queue: aux.queue, dispatch });
                 return (
-                  <div key={m.characterId} className="member-card">
-                    <PortraitSlot name={m.name} characterId={m.characterId} size="sm" />
-                    <div className="member-card-body">
-                      <div className="char" data-character-id={m.characterId}>
-                        <span className={`pill ${isActive ? 'ok' : ''}`}>{isActive ? '視角中' : '待機中'}</span>
-                        <span>{`${m.name ?? m.characterId} Lv.${m.level}`}</span>
-                        <span>{`${m.mapName ?? m.mapId}`}</span>
-                        <span data-testid="member-region" data-region-id={m.region?.regionId ?? ''}>{`區域 ${regionLabel(m.region)}`}</span>
-                        <span>{`金 ${m.gold}`}</span>
-                        <span>{`體 ${m.satiety}`}</span>
-                        <span>{`袋 ${m.inventoryCount}/${m.inventoryCap}`}</span>
-                        <span className="muted">{qText}</span>
-                        <select
-                          aria-label={`${m.name ?? m.characterId} 外觀選擇`}
-                          data-testid="member-appearance-select"
-                          data-character-id={m.characterId}
-                          value={aux.appearances?.[m.characterId] ?? 'original'}
-                          onChange={e =>
-                            handleAction({
-                              kind: 'CHAR_APPEARANCE_UPDATE',
-                              characterId: m.characterId,
-                              appearanceId: e.currentTarget.value,
-                              label: `${m.name ?? m.characterId} 外觀改為 ${e.currentTarget.value}`,
-                            })
-                          }
-                        >
-                          {APPEARANCE_PROVIDERS.map(p => (
-                            <option key={p.id} value={p.id}>{p.label}</option>
-                          ))}
-                        </select>
+                  <div className="member-card member-viewed" data-testid="roster-row" data-source="game" data-status={st.status}>
+                    <div className="member-card-top">
+                      <PortraitSlot name={c.name} characterId={state.characterId} size="sm" />
+                      <button type="button" className="member-name" onClick={() => setPage('character')}>{c.name ?? state.characterId}</button>
+                      <Badge size="1" color="blue">遊戲</Badge>
+                      <Badge size="1" color={st.status === 'attention' ? 'amber' : st.status === 'training' ? 'green' : 'gray'}>
+                        {ROSTER_STATUS_LABEL[st.status]}
+                      </Badge>
+                    </div>
+                    <VitalBar kind="hp" pct={ratio(c.hp, c.maxHp)} text={`HP ${c.hp}/${c.maxHp}`} />
+                    <VitalBar kind="mp" pct={ratio(c.mp, c.maxMp)} text={`MP ${c.mp}/${c.maxMp}`} />
+                    <div className="member-doing muted">{st.doing}</div>
+                  </div>
+                );
+              })()}
+              {rosterRows.map(({ m, isActive, queue: q, full, status, doing }) => {
+                const isWatched = m.characterId === effectiveWatchId;
+                const name = m.name ?? m.characterId;
+                const qText = q && (q.phase !== 'IDLE' || q.jobs.length > 0 || q.stopReason) ? q.text : '';
+                const open = openMember === m.characterId;
+                return (
+                  <div key={m.characterId} className={`member-card ${viewedId === m.characterId ? 'member-viewed' : ''}`}
+                    data-testid="roster-row" data-source="game" data-status={status}>
+                    <div className="member-card-top">
+                      <PortraitSlot name={m.name} characterId={m.characterId} size="sm" />
+                      <button type="button" className="member-name" data-testid={`f10-member-${m.characterId}`}
+                        aria-pressed={viewedId === m.characterId} disabled={!running}
+                        onClick={() => { switchView(m.characterId, `切換視角 ${name}`); setPage('character'); }}>
+                        {name}
+                      </button>
+                      <Badge size="1" color="blue">遊戲</Badge>
+                      <Badge size="1" data-testid="roster-status" color={status === 'attention' ? 'amber' : status === 'training' ? 'green' : 'gray'}>
+                        {ROSTER_STATUS_LABEL[status]}
+                      </Badge>
+                    </div>
+                    <VitalBar kind="hp" pct={ratio(full?.hp, full?.maxHp)} text={`HP ${full?.hp}/${full?.maxHp}`} />
+                    <VitalBar kind="mp" pct={ratio(full?.mp, full?.maxMp)} text={`MP ${full?.mp}/${full?.maxMp}`} />
+                    <div className="member-doing muted" data-testid="roster-doing">{doing}</div>
+                    <WorkProgress work={m.activeWork} now={nowTick} />
+                    <button type="button" className="member-more" data-testid="roster-more" aria-expanded={open}
+                      onClick={() => setOpenMember(open ? null : m.characterId)}>
+                      {open ? '收起' : '詳情'}
+                    </button>
+                    <div className="char member-detail" data-character-id={m.characterId} hidden={!open}>
+                      <span className={`pill ${isActive ? 'ok' : ''}`}>{isActive ? '視角中' : '待機中'}</span>
+                      <span>{`${name} Lv.${m.level}`}</span>
+                      <span>{`${m.mapName ?? m.mapId}`}</span>
+                      <span data-testid="member-region" data-region-id={m.region?.regionId ?? ''}>{`區域 ${regionLabel(m.region)}`}</span>
+                      <span>{`金 ${m.gold}`}</span>
+                      <span>{`體 ${m.satiety}`}</span>
+                      <span>{`袋 ${m.inventoryCount}/${m.inventoryCap}`}</span>
+                      {qText && <span className="muted">{qText}</span>}
+                      <select
+                        aria-label={`${name} 外觀選擇`}
+                        data-testid="member-appearance-select"
+                        data-character-id={m.characterId}
+                        value={aux.appearances?.[m.characterId] ?? 'original'}
+                        onChange={e =>
+                          handleAction({
+                            kind: 'CHAR_APPEARANCE_UPDATE',
+                            characterId: m.characterId,
+                            appearanceId: e.currentTarget.value,
+                            label: `${name} 外觀改為 ${e.currentTarget.value}`,
+                          })
+                        }
+                      >
+                        {APPEARANCE_PROVIDERS.map(p => (
+                          <option key={p.id} value={p.id}>{p.label}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className={`item ${isWatched ? 'tab-active' : ''}`}
+                        data-testid="watch-char-btn"
+                        data-character-id={m.characterId}
+                        onClick={() => { setWatchCharacterId(m.characterId); setPage('map'); }}
+                      >
+                        {isWatched ? '鏡頭跟隨中' : '看鏡頭'}
+                      </button>
+                      {!isActive && (
                         <button
                           type="button"
-                          className={`item ${isWatched ? 'tab-active' : ''}`}
-                          data-testid="watch-char-btn"
+                          className="item"
+                          data-testid="switch-char-btn"
                           data-character-id={m.characterId}
-                          onClick={() => setWatchCharacterId(m.characterId)}
+                          disabled={!running}
+                          onClick={() => {
+                            setWatchCharacterId(m.characterId);
+                            handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId: m.characterId }, `切換視角 ${name}`));
+                          }}
                         >
-                          {isWatched ? '鏡頭跟隨中' : '看鏡頭'}
+                          切換視角
                         </button>
-                        {!isActive && (
-                          <button
-                            type="button"
-                            className="item"
-                            data-testid="switch-char-btn"
-                            data-character-id={m.characterId}
-                            disabled={!running}
-                            onClick={() => {
-                              setWatchCharacterId(m.characterId);
-                              handleAction(
-                                cmdAction(
-                                  { type: 'SWITCH_VIEW_CHARACTER', characterId: m.characterId },
-                                  `切換視角 ${m.name ?? m.characterId}`,
-                                ),
-                              );
-                            }}
-                          >
-                            切換視角
-                          </button>
-                        )}
-                      </div>
-                      <WorkProgress work={m.activeWork} now={nowTick} />
+                      )}
                     </div>
                   </div>
                 );
-              })
-            )}
-          </section>
-          <section data-testid="wine-roster-section">
-            <h2>官方視窗角色</h2>
-            <WineRosterCard
-              client={wineClient}
-              onOpen={() => {
-                setWorkbenchTab('wine');
-                setMobileTab('active');
-              }}
-            />
-          </section>
-          <DispatchPanel
-            members={state.members}
-            viewedId={activeMemberId ?? null}
-            records={aux.dispatches ?? []}
-            recaps={aux.dispatchRecaps ?? []}
-            lanes={aux.lanes ?? []}
-            gatherPoints={snap?.gatherPoints?.points}
-            regions={state.staticData?.regions}
-            running={running}
-            error={dispatchErr}
-            onAssign={(characterId, spec, name) => {
-              const err = perform({
-                kind: 'DISPATCH_ASSIGN',
-                characterId,
-                spec,
-                label: `派工 ${name}：${spec.kind === 'GATHER' ? `採集 ${spec.gather?.targetName ?? ''}` : spec.kind === 'QUEST_CHAIN' ? '任務鏈' : spec.kind === 'NOVICE_LOOP' ? '新手循環' : '待機'}`,
-              });
-              setDispatchErr(err ?? '');
-            }}
-            onView={(characterId, name) => {
-              perform({ kind: 'COMMAND', command: { type: 'SWITCH_VIEW_CHARACTER', characterId }, targetCharacterId: characterId, label: `切換觀看 ${name}` });
-            }}
-            onStop={(characterId, name) => {
-              perform({ kind: 'DISPATCH_STOP', characterId, label: `停止派工 ${name}` });
-              setDispatchErr('');
-            }}
-          />
-        </div>
+              })}
+            </div>
+            <div className="roster-group" data-testid="wine-roster-section" hidden={rosterFilter === 'game'}>
+              <WineRosterCard client={wineClient} problem={wineReason !== null} onOpen={() => openWorkbench('wine')} />
+            </div>
+          </div>
+        </aside>
 
-        {/* 中欄：目前角色工作台 + 導航 + 任務 + 互動與策略 + 場景選單 + 文字輸入 */}
-        <div className={`col col-active ${mobileTab !== 'active' ? 'col-hidden-mobile' : ''}`}>
+        <main className="col col-main">
+          {inputErr && <div className="err mobile-only" role="status">{inputErr}</div>}
+          <div className="page page-character" data-testid="page-character" hidden={page !== 'character'}>
           <Tabs.Root
             className="character-workbench"
             data-testid="character-workbench"
@@ -1091,6 +1086,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               <Tabs.Trigger value="settings" className="item">設定</Tabs.Trigger>
               <Tabs.Trigger value="wine" className="item" data-testid="tab-wine">視窗練功</Tabs.Trigger>
               <Tabs.Trigger value="path" className="item" data-testid="tab-wine-path">視窗尋路</Tabs.Trigger>
+              <Tabs.Trigger value="gather" className="item" data-testid="tab-wine-gather">採集補給</Tabs.Trigger>
             </Tabs.List>
             {/* 保留篩選與捲動狀態；未選頁面用 CSS 從視覺和鍵盤動線一起移除。 */}
             <Tabs.Content value="overview" forceMount className="workbench-pane">
@@ -1138,7 +1134,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                         <UnitStatusRow title="出戰寵" unit={(c.activePet ?? state.battle?.pet)!} testid="pet-status-row" />
                       )}
                     </div>
-                    <CharacterStats character={c} />
+                    <CharacterStats character={c} devMode={devMode} />
                   </div>
                 ) : (
                   <div className="muted">{running ? '等待快照…' : '（沒有角色資料；請先開啟 fairyland 遊戲分頁）'}</div>
@@ -1156,7 +1152,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               {viewedId && <BattleModeSettings key={viewedId} skills={state.staticData?.skills ?? []} items={state.inventory}
                 policy={charConfig.battlePolicy} save={battlePolicy => saveCharacterPolicy({ battlePolicy })} />}
               <SkillPanel skills={state.staticData?.skills ?? []} workSkills={c?.workSkills}
-                points={snap?.gatherPoints.points} characterName={c?.name ?? viewedId} />
+                points={snap?.gatherPoints.points} characterName={c?.name ?? viewedId} devMode={devMode} />
             </Tabs.Content>
             <Tabs.Content value="inventory" forceMount className="workbench-pane">
               <ItemMoveRoot onCommand={(command, label) => handleAction(cmdAction(command, label))}>
@@ -1181,13 +1177,13 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                           data-testid="toggle-warehouse-panel"
                           onClick={() => togglePanel('warehouse')}
                         >
-                          {expandedPanels['warehouse'] ? '收起' : '展開（目前為空）'}
+                          {expandedPanels['warehouse'] ? '收起' : '展開'}
                         </button>
                       )}
                     </div>
                     {(!wh || (wh.gold === 0 && wh.items.length === 0)) && !expandedPanels['warehouse'] ? (
                       <div className="muted panel-collapsed-note" data-testid="collapsed-warehouse-note">
-                        倉庫目前為空（已漸進收起）
+                        倉庫目前為空
                       </div>
                     ) : !wh ? (
                       <div className="muted">（尚未收到倉庫資料）</div>
@@ -1231,34 +1227,6 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                 save={inventoryPolicy => saveCharacterPolicy({ inventoryPolicy })} />}
             </Tabs.Content>
             <Tabs.Content value="settings" forceMount className="workbench-pane">
-              <section data-testid="f10-system"><h2>系統設定</h2>
-                <div className="f10-controls">
-                  <label>角色檢視模式<select data-testid="f10-view-mode" disabled={!viewedId}
-                    value={(viewedId && aux.viewModes?.[viewedId]) || 'original'}
-                    onChange={e => viewedId && handleAction({ kind: 'CHAR_VIEWMODE_UPDATE', characterId: viewedId,
-                      viewMode: e.target.value as ViewMode, label: '變更角色檢視模式' })}>
-                    <option value="original">原版</option><option value="modern">現代</option>
-                  </select></label>
-                  <label>事件日誌<select data-testid="f10-log-tag" value={tagFilter}
-                    onChange={e => setTagFilter(e.target.value as LogTag | 'ALL')}>
-                    <option value="ALL">全部標籤</option>
-                    {LOG_TAGS.map(tag => <option key={tag}>{tag}</option>)}
-                  </select></label>
-                  <label>背景通知<select data-testid="f10-notify" value={notifyEnabled && notifyPerm === 'granted' ? 'on' : 'off'}
-                    disabled={notifyPerm === 'unsupported' || notifyPerm === 'denied'} onChange={e => {
-                      if (e.currentTarget.value === 'on') void handleRequestNotify();
-                      else { setNotificationsEnabled(false); setNotifyEnabled(false); }
-                    }}>
-                    <option value="off">{notifyPerm === 'unsupported' ? '瀏覽器不支援' : notifyPerm === 'denied' ? '瀏覽器已封鎖' : '關閉'}</option>
-                    <option value="on">開啟</option>
-                  </select></label>
-                </div>
-                <div className="f10-queue"><span data-testid="f10-queue-state">角色佇列 · {activeQueue.jobs.length} 件工作 · {
-                  activeQueue.persistence === 'saved' ? '已儲存' : activeQueue.persistence === 'error' ? '儲存失敗'
-                  : activeQueue.persistence === 'ready' ? '等待儲存' : '記憶體模式'
-                }</span><button type="button" className="item" disabled={!viewedId || activeQueue.persistence === 'memory'}
-                    onClick={() => handleAction({ kind: 'QUEUE_SAVE', label: '儲存角色佇列' })}>立即儲存</button></div>
-              </section>
               {(() => {
                 const targetCid = state.characterId;
                 if (!targetCid || !c) {
@@ -1272,7 +1240,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                 const charCfg = aux.charStrategies?.[targetCid] ?? DEFAULT_CHARACTER_STRATEGY;
                 return (
                   <section data-testid="char-strategy-panel">
-                    <h2>{`角色策略設定（${c?.name ?? targetCid}${aux.coordinatorMode ? `｜協調器：${aux.coordinatorMode}` : ''}）`}</h2>
+                    <h2>{`角色策略設定（${c?.name ?? targetCid}${devMode && aux.coordinatorMode ? `｜協調器：${aux.coordinatorMode}` : ''}）`}</h2>
                     <div className="row">
                       <span className="k">低血撤退</span>
                       <select
@@ -1362,34 +1330,159 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             </Tabs.Content>
           </Tabs.Root>
 
-          <section data-testid="nav-panel">
-            <h2>自動導航</h2>
-            <div data-testid="nav-status" data-phase={aux.nav.phase}>
-              {aux.nav.text}
+          <section data-testid="work-queue">
+            <h2>{devMode ? '工作佇列（FX11 / DV8）' : '工作佇列'}</h2>
+            <div
+              data-testid="queue-status"
+              data-phase={activeQueue.phase}
+              data-stop-reason={activeQueue.stopReason ?? undefined}
+            >
+              {activeQueue.text}
             </div>
-            {aux.nav.route.length > 1 && (
-              <div className="muted" data-testid="nav-route">
-                {`路線：${aux.nav.route.join(' → ')}`}
+            {activeQueue.stopReason && (
+              <div className="muted" data-testid="queue-stop-reason">
+                {`停止原因：${stopReasonLabel(activeQueue.stopReason)}`}
               </div>
             )}
-            {(aux.nav.skipped?.length ?? 0) > 0 && (
-              <ul className="muted" data-testid="nav-skipped">
-                {aux.nav.skipped?.map((t, i) => <li key={i}>{t}</li>)}
-              </ul>
+            <details className="queue-conds-fold" open={queueEmpty ? undefined : true}>
+              <summary className="muted">停止條件</summary>
+            <div className="queue-stop-conds" data-testid="queue-stop-conditions">
+              <label className="stage-control">
+                <input
+                  type="checkbox"
+                  data-testid="cond-bag-full"
+                  checked={Boolean(activeQueue.stopConditions?.stopOnBagFull)}
+                  onChange={e =>
+                    handleAction({
+                      kind: 'QUEUE_STOP_CONDITIONS',
+                      patch: { stopOnBagFull: e.currentTarget.checked },
+                      label: `停止條件「背包滿即停」設為 ${e.currentTarget.checked ? '開啟' : '關閉'}`,
+                    })
+                  }
+                />
+                <span>滿包即停</span>
+              </label>
+              <label className="stage-control">
+                <span>低飽食停</span>
+                <select
+                  aria-label="工作佇列低飽食停止條件"
+                  data-testid="cond-min-satiety"
+                  value={activeQueue.stopConditions?.minSatiety === null || activeQueue.stopConditions?.minSatiety === undefined ? 'off' : String(activeQueue.stopConditions.minSatiety)}
+                  onChange={e => {
+                    const v = e.currentTarget.value;
+                    handleAction({
+                      kind: 'QUEUE_STOP_CONDITIONS',
+                      patch: { minSatiety: v === 'off' ? null : Number(v) },
+                      label: `工作佇列低飽食停止設為 ${v}`,
+                    });
+                  }}
+                >
+                  <option value="off">關閉</option>
+                  <option value="10">≤ 10</option>
+                  <option value="20">≤ 20</option>
+                  <option value="35">≤ 35</option>
+                </select>
+              </label>
+            </div>
+            </details>
+            {activeQueue.jobs.length > 0 && (
+              <div className="queue-cards-list" data-testid="queue-jobs">
+                {activeQueue.jobs.map((j, idx) => {
+                  const mark =
+                    idx < activeQueue.activeJobIndex
+                      ? '✓'
+                      : idx === activeQueue.activeJobIndex && activeQueue.phase !== 'IDLE'
+                        ? '▶'
+                        : '…';
+                  const name = j.kind === 'GATHER' ? j.targetName : j.recipeName;
+                  const total = j.kind === 'GATHER' && j.targetCount === 'UNTIL_FULL' ? '到滿' : String(j.targetCount);
+                  return (
+                    <div
+                      key={j.id}
+                      className={`queue-job-card ${idx === activeQueue.activeJobIndex ? 'queue-job-active' : ''}`}
+                      data-testid="queue-job-card"
+                      draggable
+                      onDragStart={() => setDragJobIdx(idx)}
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        if (dragJobIdx !== null && dragJobIdx !== idx) {
+                          handleAction({
+                            kind: 'QUEUE_REORDER',
+                            fromIndex: dragJobIdx,
+                            toIndex: idx,
+                            label: `拖曳重排工作 #${dragJobIdx + 1} -> #${idx + 1}`,
+                          });
+                        }
+                        setDragJobIdx(null);
+                      }}
+                    >
+                      <span className="queue-job-title">{`${mark} ${name} (${j.doneCount}/${total})`}</span>
+                      <div className="queue-job-actions">
+                        <button
+                          type="button"
+                          className="item"
+                          data-testid="queue-job-up"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            handleAction({
+                              kind: 'QUEUE_REORDER',
+                              fromIndex: idx,
+                              toIndex: idx - 1,
+                              label: `上移工作 ${name}`,
+                            })
+                          }
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="item"
+                          data-testid="queue-job-down"
+                          disabled={idx === activeQueue.jobs.length - 1}
+                          onClick={() =>
+                            handleAction({
+                              kind: 'QUEUE_REORDER',
+                              fromIndex: idx,
+                              toIndex: idx + 1,
+                              label: `下移工作 ${name}`,
+                            })
+                          }
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="item"
+                          data-testid="queue-job-remove"
+                          onClick={() =>
+                            handleAction({
+                              kind: 'QUEUE_REMOVE',
+                              index: idx,
+                              label: `移除工作 ${name}`,
+                            })
+                          }
+                        >
+                          刪
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
-            {navActive && (
+            {qActive && (
               <button
                 type="button"
                 className="item"
-                data-testid="nav-cancel"
+                data-testid="queue-stop"
                 disabled={!running}
-                onClick={() => handleAction({ kind: 'NAV_CANCEL', label: '取消導航' })}
+                onClick={() => handleAction({ kind: 'QUEUE_STOP', label: '停止工作佇列' })}
               >
-                停止導航
+                停止工作
               </button>
             )}
           </section>
-
 
           <section data-testid="quest-panel">
             <QuestChainControls
@@ -1407,13 +1500,13 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                   data-testid="toggle-quest-panel"
                   onClick={() => togglePanel('quest')}
                 >
-                  {expandedPanels['quest'] ? '收起' : '展開（目前為空）'}
+                  {expandedPanels['quest'] ? '收起' : '展開'}
                 </button>
               )}
             </div>
             {(!snap || quests.length === 0) && !expandedPanels['quest'] && (!snap?.openingStage || snap.openingStage === 'DONE') ? (
               <div className="muted panel-collapsed-note" data-testid="collapsed-quest-note">
-                尚無可顯示的委託（已漸進收起）
+                目前沒有委託
               </div>
             ) : !snap ? (
               <div className="muted">（尚未收到任務快照）</div>
@@ -1703,6 +1796,104 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             </div>
           </section>
 
+          </div>
+          <div className="page page-overview" data-testid="page-overview" hidden={page !== 'overview'}>
+            <h2 className="page-title">{PAGE_TITLES.overview}</h2>
+          <DispatchPanel
+            members={state.members}
+            viewedId={activeMemberId ?? null}
+            records={aux.dispatches ?? []}
+            recaps={aux.dispatchRecaps ?? []}
+            lanes={aux.lanes ?? []}
+            gatherPoints={snap?.gatherPoints?.points}
+            regions={state.staticData?.regions}
+            running={running}
+            error={dispatchErr}
+            onAssign={(characterId, spec, name) => {
+              const err = perform({
+                kind: 'DISPATCH_ASSIGN',
+                characterId,
+                spec,
+                label: `派工 ${name}：${spec.kind === 'GATHER' ? `採集 ${spec.gather?.targetName ?? ''}` : spec.kind === 'QUEST_CHAIN' ? '任務鏈' : spec.kind === 'NOVICE_LOOP' ? '新手循環' : '待機'}`,
+              });
+              setDispatchErr(err ?? '');
+            }}
+            onView={(characterId, name) => {
+              perform({ kind: 'COMMAND', command: { type: 'SWITCH_VIEW_CHARACTER', characterId }, targetCharacterId: characterId, label: `切換觀看 ${name}` });
+            }}
+            onStop={(characterId, name) => {
+              perform({ kind: 'DISPATCH_STOP', characterId, label: `停止派工 ${name}` });
+              setDispatchErr('');
+            }}
+          />
+          </div>
+          <div className="page page-map" data-testid="page-map" hidden={page !== 'map'}>
+          <MultiGameViewport
+            state={state}
+            characterStates={aux.characterStates}
+            watchCharacterId={effectiveWatchId}
+            onSelectWatchCharacter={id => setWatchCharacterId(id)}
+            onSwitchHostCharacter={id => {
+              const name = state.members.find(m => m.characterId === id)?.name ?? id;
+              setWatchCharacterId(id);
+              handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId: id }, `並排畫面：設為主視角 ${name}`));
+            }}
+            onWatchChange={aux.setMultiViewWatch}
+            appearances={aux.appearances}
+            viewModes={aux.viewModes}
+            onSetViewMode={(characterId, viewMode) =>
+              handleAction({ kind: 'CHAR_VIEWMODE_UPDATE', characterId, viewMode, label: `${characterId} 地圖顯示改為${viewMode === 'modern' ? '現代' : '原版'}` })
+            }
+            running={running}
+          />
+          <WorldMapPanel
+            graph={state.staticData?.portalGraph ?? null}
+            characters={worldMapCharacters(
+              state.members,
+              state.characterId,
+              state.characterId && state.location
+                ? { characterId: state.characterId, name: c?.name ?? null, mapId: state.location.mapId }
+                : null,
+            )}
+            route={aux.nav.route}
+            running={running}
+            onSelectCharacter={id => {
+              const name = state.members.find(m => m.characterId === id)?.name ?? id;
+              handleAction(cmdAction({ type: 'SWITCH_VIEW_CHARACTER', characterId: id }, `世界地圖：切換視角 ${name}`));
+            }}
+            onMoveTo={(mapId, name) =>
+              handleAction({ kind: 'NAV', goal: { kind: 'MAP', mapId, name }, label: `世界地圖：移動到 ${name}` })
+            }
+          />
+          <section data-testid="nav-panel" className={aux.nav.phase === 'IDLE' ? 'empty-line' : undefined}>
+            <h2>自動導航</h2>
+            <div data-testid="nav-status" className={aux.nav.phase === 'IDLE' ? 'muted' : undefined} data-phase={aux.nav.phase}>
+              {aux.nav.text}
+            </div>
+            {aux.nav.route.length > 1 && (
+              <div className="muted" data-testid="nav-route">
+                {`路線：${aux.nav.route.join(' → ')}`}
+              </div>
+            )}
+            {(aux.nav.skipped?.length ?? 0) > 0 && (
+              <ul className="muted" data-testid="nav-skipped">
+                {aux.nav.skipped?.map((t, i) => <li key={i}>{t}</li>)}
+              </ul>
+            )}
+            {navActive && (
+              <button
+                type="button"
+                className="item"
+                data-testid="nav-cancel"
+                disabled={!running}
+                onClick={() => handleAction({ kind: 'NAV_CANCEL', label: '取消導航' })}
+              >
+                停止導航
+              </button>
+            )}
+          </section>
+
+
           <section data-testid="scene">
             <h2>{`場景${staleSnap ? '（換圖中，選單為上一張圖的快照）' : ''}`}</h2>
             <div data-testid="scene-title">{sceneTitle}</div>
@@ -1724,181 +1915,37 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             )}
           </section>
 
-          <section>
-            <h2>文字輸入</h2>
-            <form onSubmit={handleSubmit}>
-              <input
-                type="text"
-                placeholder="例如：前往 村長、採集 青銅礦 2、小石 採集 青銅礦 2"
-                data-testid="cmd-input"
-                autoComplete="off"
-                value={inputValue}
-                onChange={e => setInputValue(e.currentTarget.value)}
-              />
-              <button className="item" type="submit">
-                送出
-              </button>
-            </form>
-            <div className="err" data-testid="input-error">
-              {inputErr}
-            </div>
-            <div className="muted">{INPUT_HELP}</div>
-          </section>
-        </div>
-
-        {/* 右欄：工作佇列 + (?dev=1) 除錯對照 + 事件流 */}
-        <div className={`col col-feed ${mobileTab !== 'feed' ? 'col-hidden-mobile' : ''}`}>
-          <section data-testid="work-queue">
-            <h2>工作佇列（FX11 / DV8）</h2>
-            <div
-              data-testid="queue-status"
-              data-phase={activeQueue.phase}
-              data-stop-reason={activeQueue.stopReason ?? undefined}
-            >
-              {activeQueue.text}
-            </div>
-            {activeQueue.stopReason && (
-              <div className="muted" data-testid="queue-stop-reason">
-                {`停止原因：${stopReasonLabel(activeQueue.stopReason)}`}
-              </div>
-            )}
-            <div className="queue-stop-conds" data-testid="queue-stop-conditions">
-              <label className="stage-control">
-                <input
-                  type="checkbox"
-                  data-testid="cond-bag-full"
-                  checked={Boolean(activeQueue.stopConditions?.stopOnBagFull)}
-                  onChange={e =>
-                    handleAction({
-                      kind: 'QUEUE_STOP_CONDITIONS',
-                      patch: { stopOnBagFull: e.currentTarget.checked },
-                      label: `停止條件「背包滿即停」設為 ${e.currentTarget.checked ? '開啟' : '關閉'}`,
-                    })
-                  }
-                />
-                <span>滿包即停</span>
-              </label>
-              <label className="stage-control">
-                <span>低飽食停</span>
-                <select
-                  aria-label="工作佇列低飽食停止條件"
-                  data-testid="cond-min-satiety"
-                  value={activeQueue.stopConditions?.minSatiety === null || activeQueue.stopConditions?.minSatiety === undefined ? 'off' : String(activeQueue.stopConditions.minSatiety)}
-                  onChange={e => {
-                    const v = e.currentTarget.value;
-                    handleAction({
-                      kind: 'QUEUE_STOP_CONDITIONS',
-                      patch: { minSatiety: v === 'off' ? null : Number(v) },
-                      label: `工作佇列低飽食停止設為 ${v}`,
-                    });
-                  }}
-                >
-                  <option value="off">關閉</option>
-                  <option value="10">≤ 10</option>
-                  <option value="20">≤ 20</option>
-                  <option value="35">≤ 35</option>
-                </select>
-              </label>
-            </div>
-            {activeQueue.jobs.length > 0 && (
-              <div className="queue-cards-list" data-testid="queue-jobs">
-                {activeQueue.jobs.map((j, idx) => {
-                  const mark =
-                    idx < activeQueue.activeJobIndex
-                      ? '✓'
-                      : idx === activeQueue.activeJobIndex && activeQueue.phase !== 'IDLE'
-                        ? '▶'
-                        : '…';
-                  const name = j.kind === 'GATHER' ? j.targetName : j.recipeName;
-                  const total = j.kind === 'GATHER' && j.targetCount === 'UNTIL_FULL' ? '到滿' : String(j.targetCount);
-                  return (
-                    <div
-                      key={j.id}
-                      className={`queue-job-card ${idx === activeQueue.activeJobIndex ? 'queue-job-active' : ''}`}
-                      data-testid="queue-job-card"
-                      draggable
-                      onDragStart={() => setDragJobIdx(idx)}
-                      onDragOver={e => e.preventDefault()}
-                      onDrop={e => {
-                        e.preventDefault();
-                        if (dragJobIdx !== null && dragJobIdx !== idx) {
-                          handleAction({
-                            kind: 'QUEUE_REORDER',
-                            fromIndex: dragJobIdx,
-                            toIndex: idx,
-                            label: `拖曳重排工作 #${dragJobIdx + 1} -> #${idx + 1}`,
-                          });
-                        }
-                        setDragJobIdx(null);
-                      }}
-                    >
-                      <span className="queue-job-title">{`${mark} ${name} (${j.doneCount}/${total})`}</span>
-                      <div className="queue-job-actions">
-                        <button
-                          type="button"
-                          className="item"
-                          data-testid="queue-job-up"
-                          disabled={idx === 0}
-                          onClick={() =>
-                            handleAction({
-                              kind: 'QUEUE_REORDER',
-                              fromIndex: idx,
-                              toIndex: idx - 1,
-                              label: `上移工作 ${name}`,
-                            })
-                          }
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          className="item"
-                          data-testid="queue-job-down"
-                          disabled={idx === activeQueue.jobs.length - 1}
-                          onClick={() =>
-                            handleAction({
-                              kind: 'QUEUE_REORDER',
-                              fromIndex: idx,
-                              toIndex: idx + 1,
-                              label: `下移工作 ${name}`,
-                            })
-                          }
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          className="item"
-                          data-testid="queue-job-remove"
-                          onClick={() =>
-                            handleAction({
-                              kind: 'QUEUE_REMOVE',
-                              index: idx,
-                              label: `移除工作 ${name}`,
-                            })
-                          }
-                        >
-                          刪
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {qActive && (
-              <button
-                type="button"
-                className="item"
-                data-testid="queue-stop"
-                disabled={!running}
-                onClick={() => handleAction({ kind: 'QUEUE_STOP', label: '停止工作佇列' })}
-              >
-                停止工作
-              </button>
-            )}
-          </section>
-
+          </div>
+          <div className="page page-settings" data-testid="page-settings" hidden={page !== 'settings'}>
+            <h2 className="page-title">{PAGE_TITLES.settings}</h2>
+              <section data-testid="f10-system"><h2>系統設定</h2>
+                <div className="f10-controls">
+                  <label>角色檢視模式<select data-testid="f10-view-mode" disabled={!viewedId}
+                    value={(viewedId && aux.viewModes?.[viewedId]) || 'original'}
+                    onChange={e => viewedId && handleAction({ kind: 'CHAR_VIEWMODE_UPDATE', characterId: viewedId,
+                      viewMode: e.target.value as ViewMode, label: '變更角色檢視模式' })}>
+                    <option value="original">原版</option><option value="modern">現代</option>
+                  </select></label>
+                  <label>事件日誌<select data-testid="f10-log-tag" value={tagFilter}
+                    onChange={e => setTagFilter(e.target.value as LogTag | 'ALL')}>
+                    <option value="ALL">全部標籤</option>
+                    {LOG_TAGS.map(tag => <option key={tag}>{tag}</option>)}
+                  </select></label>
+                  <label>背景通知<select data-testid="f10-notify" value={notifyEnabled && notifyPerm === 'granted' ? 'on' : 'off'}
+                    disabled={notifyPerm === 'unsupported' || notifyPerm === 'denied'} onChange={e => {
+                      if (e.currentTarget.value === 'on') void handleRequestNotify();
+                      else { setNotificationsEnabled(false); setNotifyEnabled(false); }
+                    }}>
+                    <option value="off">{notifyPerm === 'unsupported' ? '瀏覽器不支援' : notifyPerm === 'denied' ? '瀏覽器已封鎖' : '關閉'}</option>
+                    <option value="on">開啟</option>
+                  </select></label>
+                </div>
+                <div className="f10-queue"><span data-testid="f10-queue-state">角色佇列 · {activeQueue.jobs.length} 件工作 · {
+                  activeQueue.persistence === 'saved' ? '已儲存' : activeQueue.persistence === 'error' ? '儲存失敗'
+                  : activeQueue.persistence === 'ready' ? '等待儲存' : '記憶體模式'
+                }</span><button type="button" className="item" disabled={!viewedId || activeQueue.persistence === 'memory'}
+                    onClick={() => handleAction({ kind: 'QUEUE_SAVE', label: '儲存角色佇列' })}>立即儲存</button></div>
+              </section>
           {devMode && (
             <section data-testid="compare-panel">
               <h2>雙向狀態對照（快照 vs 事件追蹤）</h2>
@@ -1931,6 +1978,10 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             </section>
           )}
 
+          </div>
+        </main>
+
+        <div className="col col-feed" data-testid="event-column">
           <section>
             <div className="log-header">
               <h2>{devMode ? '事件日誌（時間／標籤／內容／commandId）' : '事件流'}</h2>
@@ -1979,9 +2030,30 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               ))}
             </div>
           </section>
+          <section className="cmd-section">
+            <h2>文字輸入</h2>
+            <form onSubmit={handleSubmit}>
+              <input
+                type="text"
+                placeholder="例如：前往 村長、採集 青銅礦 2、小石 採集 青銅礦 2"
+                data-testid="cmd-input"
+                autoComplete="off"
+                value={inputValue}
+                onChange={e => setInputValue(e.currentTarget.value)}
+              />
+              <button className="item" type="submit">
+                送出
+              </button>
+            </form>
+            <div className="err" data-testid="input-error">
+              {inputErr}
+            </div>
+            <div className="muted">{INPUT_HELP}</div>
+          </section>
         </div>
       </div>
     </div>
+    </Theme>
   );
 }
 

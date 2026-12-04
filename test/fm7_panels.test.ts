@@ -172,9 +172,11 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   await selectPage('總覽');
   const stats = root.querySelector('[data-testid="character-stats"]')?.textContent ?? '';
   assert(stats.includes('測試職業'), '角色面板顯示快照裡的職業');
-  assert(stats.includes('屬性') && stats.includes('快照沒有這欄'), '沒有屬性欄時不補數字');
-  assert(stats.includes('經驗') && stats.split('快照沒有這欄').length >= 3, '經驗也標快照沒有這欄');
-  assert(stats.includes('快照沒有裝備欄'), '沒有裝備欄時不補裝備');
+  assert(!stats.includes('屬性') && !stats.includes('經驗') && !stats.includes('快照沒有'), '一般模式不列快照沒有的欄位，也不補數字');
+  ui.render(s, 'RUNNING', { ...aux, devMode: true });
+  const devStats = root.querySelector('[data-testid="character-stats"]')?.textContent ?? '';
+  assert(devStats.split('快照沒有這欄').length >= 3 && devStats.includes('快照沒有裝備欄'), '開發者模式標出快照沒有的欄位');
+  ui.render(s, 'RUNNING', aux);
   assert(!/\b(力量|敏捷|智慧|魅力|體質|幸運)\b/.test(stats), '角色面板不出現六圍名稱');
 
   assert(root.querySelector('[data-testid="skill-panel"]') !== null, '有技能面板');
@@ -184,7 +186,7 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   assert(skillPane?.textContent?.includes('不代表目前角色已習得') === true, '區分宿主技能表和角色已習得的技能');
   const skillRows = () => root.querySelectorAll('[data-testid="skill-row"]').length;
   assert(skillRows() > 0 && skillRows() < 40, `長技能表只畫視窗內的列（實際 ${skillRows()}）`);
-  assert(root.querySelector('[data-testid="skill-row"]')?.textContent?.includes('說明：快照沒有這欄') === true, '技能說明不補文案');
+  assert(root.querySelector('[data-testid="skill-row"]')?.textContent?.includes('說明') === false, '一般模式技能列不顯示缺欄說明、也不補文案');
 
   const sort = root.querySelector('[data-testid="skill-sort-name"]') as HTMLButtonElement | null;
   sort?.click();

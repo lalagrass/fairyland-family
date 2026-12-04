@@ -1,17 +1,20 @@
+/* F27 介面 token：對應 Radix Themes 的色階；換主題時改這裡與 src/shell/theme.ts。 */
+:root, .radix-themes {
+  --bg: var(--slate-1, #111113);
+  --panel: var(--slate-2, #18191b);
+  --panel-soft: var(--slate-3, #212225);
+  --line: var(--slate-6, #363a3f);
+  --fg: var(--slate-12, #edeef0);
+  --dim: var(--slate-11, #b0b4ba);
+  --ok: var(--green-11, #3dd68c);
+  --bad: var(--red-11, #ff9592);
+  --warn: var(--amber-11, #ffca16);
+  --acc: var(--blue-11, #70b8ff);
+  --purple: var(--violet-11, #baa7ff);
+  --teal: var(--teal-11, #0bd8b6);
+}
 :root {
   color-scheme: dark;
-  --bg: #14181f;
-  --panel: #1d232d;
-  --panel-soft: #171d26;
-  --line: #2e3846;
-  --fg: #e4eaf3;
-  --dim: #8b97a8;
-  --ok: #5fd38d;
-  --bad: #ff6b6b;
-  --warn: #ffcb6b;
-  --acc: #7cb7ff;
-  --purple: #b892ff;
-  --teal: #5fd3c7;
   --map-bg: #0e1520;
   --map-walk: #1e4a3a;
   --map-block: #0e141e;
@@ -70,28 +73,60 @@ header h1 { font-size: 18px; margin: 0; }
   container-name: family-layout;
 }
 
-.mobile-tabs { display: none; gap: 6px; margin-top: 10px; }
-.mobile-tabs .tab-active { border-color: var(--acc); background: rgba(124,183,255,.16); color: var(--acc); }
+.radix-themes { --default-font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 14px; line-height: 1.5; }
+[hidden] { display: none !important; }
+.mobile-tabs, .mobile-only { display: none; }
+.mobile-tabs .tab-active { border-color: var(--acc); color: var(--acc); }
+.attention { margin: 10px 0 0; display: block; }
+.attention-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.attention-list button.item { text-align: left; max-width: 100%; overflow-wrap: anywhere; }
 
-.layout-grid {
+/* 四欄外框：導覽｜名冊｜工作區｜事件流 */
+.shell-grid {
   display: grid;
-  grid-template-columns: minmax(250px, 290px) minmax(440px, 1.35fr) minmax(280px, 350px);
-  grid-template-areas:
-    "roster stage feed"
-    "roster active feed";
-  gap: 12px;
-  align-items: start;
+  grid-template-columns: 68px minmax(230px, 270px) minmax(0, 1fr) minmax(280px, 340px);
+  gap: 12px; align-items: start; margin-top: 12px;
 }
-.col-roster { grid-area: roster; }
-.col-stage { grid-area: stage; }
-.col-active { grid-area: active; }
-.col-feed { grid-area: feed; }
 .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 100%; }
+.page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.page-title { font-size: 15px; margin: 0; }
+.nav-rail { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 8px; min-height: min(560px, calc(100vh - 24px)); }
+button.item.rail-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; }
+button.item.rail-settings { margin-top: auto; }
+.rail-glyph { font-size: 17px; font-weight: 700; }
+button.item.rail-btn[aria-current="page"] { border-color: var(--acc); color: var(--acc); }
+.col-roster { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.roster-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.roster-head h2 { margin: 0; font-size: 14px; }
+.roster-list, .roster-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.member-card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-3, 8px); background: var(--panel); min-width: 0; }
+.member-card.member-viewed { border-color: var(--acc); }
+.member-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.member-name { flex: 1; min-width: 0; min-height: 44px; text-align: left; background: none; border: 0; padding: 0; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+.member-name:disabled { cursor: default; }
+.member-doing { font-size: 12px; overflow-wrap: anywhere; }
+.member-more { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--acc); font: inherit; font-size: 12px; cursor: pointer; }
+.member-detail { font-size: 12px; gap: 6px 10px; }
+.vital { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--dim); }
+.vital-track { flex: 1; height: 4px; border-radius: 999px; background: var(--slate-5, #2e3135); overflow: hidden; }
+.vital-fill { display: block; height: 100%; }
+.vital-hp .vital-fill { background: var(--red-9, #e5484d); }
+.vital-mp .vital-fill { background: var(--blue-9, #0090ff); }
+.col-feed { position: sticky; top: 8px; max-height: calc(100vh - 16px); }
+.col-feed > section:first-child { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.col-feed #log { flex: 1 1 auto; min-height: 120px; max-height: 55vh; }
+.col-feed .cmd-section { flex-shrink: 0; font-size: 12px; }
+.family-shell[data-page="logs"] .col-main { display: none; }
+.family-shell[data-page="logs"] .col-feed { grid-column: 3 / -1; }
+.family-shell[data-page="logs"] #log { max-height: 70vh; }
+.empty-line { display: flex; gap: 10px; align-items: baseline; }
+.empty-line h2 { margin: 0; }
+.queue-conds-fold summary { cursor: pointer; font-size: 12px; }
 
 .character-workbench { container-type: inline-size; overflow-wrap: anywhere; }
 .workbench-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
 .workbench-heading h2 { margin: 0; font-size: 15px; }
-.workbench-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.workbench-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin-bottom: 8px; }
 .workbench-tabs > button { min-height: 44px; min-width: 44px; padding-inline: 4px; }
 .workbench-tabs > button[data-state="active"] { border-color: var(--acc); background: rgba(124,183,255,.16); }
 .workbench-tabs > button:focus-visible, .workbench-pane:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
@@ -205,9 +240,6 @@ section h2 { font-size: 13px; margin: 0 0 6px; color: var(--dim); font-weight: 6
 
 .hero-card { display: flex; gap: 12px; align-items: flex-start; }
 .hero-meta { flex: 1; min-width: 0; }
-.member-card { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px dashed var(--line); }
-.member-card:first-of-type { border-top: none; padding-top: 2px; }
-.member-card-body { flex: 1; min-width: 0; }
 
 .portrait-slot {
   flex-shrink: 0;
@@ -288,44 +320,28 @@ select { background: #10141a; color: var(--fg); border: 1px solid var(--line); b
 .fm7-stats th, .fm7-stats td { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--line); font-weight: 500; }
 .fm7-skill { min-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+@media (min-width: 1026px) and (max-width: 1199px) {
+  .shell-grid { grid-template-columns: 60px 220px minmax(0, 1fr) 260px; gap: 8px; }
+}
 @media (max-width: 1025px) {
   #app { padding-bottom: 96px; }
+  .mobile-only { display: block; }
   .mobile-tabs {
-    display: flex;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-    background: rgba(20, 24, 31, 0.96);
-    border-top: 1px solid var(--line);
-    justify-content: space-around;
-    gap: 6px;
+    background: var(--panel); border-top: 1px solid var(--line); justify-content: space-around; gap: 6px;
   }
   .mobile-tabs > button { flex: 1 1 0; min-width: 44px; min-height: 44px; text-align: center; }
-  .layout-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "stage"
-      "active"
-      "roster"
-      "feed";
-  }
-  .col-hidden-mobile { display: none; }
-}
-
-@container family-layout (max-width: 993px) {
-  .mobile-tabs { display: flex; }
-  .layout-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "stage"
-      "active"
-      "roster"
-      "feed";
-  }
-  .col-hidden-mobile { display: none; }
+  .shell-grid { grid-template-columns: minmax(0, 1fr); }
+  .nav-rail { display: none; }
+  /* 名冊變成頂端橫滑晶片 */
+  .col-roster { position: static; max-height: none; overflow: visible; gap: 6px; }
+  .roster-list { flex-direction: row; overflow-x: auto; align-items: flex-start; padding-bottom: 4px; }
+  .roster-group { flex-direction: row; flex: 0 0 auto; align-items: flex-start; }
+  .member-card, .roster-group .wine-roster-card { flex: 0 0 230px; width: 230px; }
+  .roster-group .wine-roster-thumb { display: none; }
+  .col-feed { position: static; max-height: none; display: none; }
+  .family-shell[data-page="logs"] .col-feed { display: flex; grid-column: auto; }
 }
 
 /* F2 派工面板 */

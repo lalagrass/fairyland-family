@@ -254,14 +254,13 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
 
   assert(fake.calls.length === 0, '掛載 UI 時不應自動發起橋接連線');
   const workbenchTabs = root.querySelectorAll('[data-testid="character-workbench"] [role="tab"]');
-  assert(workbenchTabs.length === 6, `工作台應保留原本 5 頁籤並新增第 6 頁籤「視窗尋路」（實際：${workbenchTabs.length}）`);
+  assert(workbenchTabs.length === 7, `工作台應有 7 頁籤（含取代頂部按鈕的「採集補給」）（實際：${workbenchTabs.length}）`);
   const mobileTabs = root.querySelectorAll('[data-testid="mobile-tabs"] [role="tab"]');
   assert(mobileTabs.length === 4, '手機版主分頁列維持 4 個分頁');
 
-  // Switch via header quick-jump button
-  const headerWineBtn = root.querySelector('[data-testid="header-wine-btn"]') as unknown as HTMLButtonElement;
-  assert(headerWineBtn !== null, '存在頂部「視窗練功」捷徑按鈕');
-  flushSync(() => headerWineBtn.click());
+  // F27：頂部重複捷徑已拿掉，改由名冊的官方視窗卡片進入
+  assert(root.querySelector('[data-testid="header-wine-btn"]') === null, '頂部不再有「視窗練功」捷徑按鈕');
+  flushSync(() => (root.querySelector('[data-testid="wine-roster-card"]') as unknown as HTMLButtonElement).click());
   await flushUi();
 
   const panel = root.querySelector('[data-testid="wine-training-panel"]');
@@ -414,7 +413,7 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
     known: [],
     wineClient: client1,
   });
-  flushSync(() => (root1.querySelector('[data-testid="header-wine-btn"]') as unknown as HTMLButtonElement).click());
+  flushSync(() => (root1.querySelector('[data-testid="wine-roster-card"]') as unknown as HTMLButtonElement).click());
   await flushUi();
 
   setInputValue(root1.querySelector('[data-testid="wine-bridge-url"]') as unknown as HTMLInputElement, 'http://127.0.0.1:4195');
@@ -461,7 +460,7 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
     known: [],
     wineClient: client2,
   });
-  flushSync(() => (root2.querySelector('[data-testid="header-wine-btn"]') as unknown as HTMLButtonElement).click());
+  flushSync(() => (root2.querySelector('[data-testid="wine-roster-card"]') as unknown as HTMLButtonElement).click());
   await flushUi();
 
   assert(

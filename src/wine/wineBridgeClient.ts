@@ -657,7 +657,7 @@ export class WineBridgeClient {
   async walkTo(command: WalkToCommand): Promise<WineNavStatus> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -676,7 +676,7 @@ export class WineBridgeClient {
   async walkStop(reason = 'user_stopped'): Promise<WineNavStatus> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -713,7 +713,7 @@ export class WineBridgeClient {
   private async postSupply(path: string, body: Record<string, unknown>): Promise<WineSupplyStatus> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -746,7 +746,7 @@ export class WineBridgeClient {
   private async postGather(path: string, body: Record<string, unknown>): Promise<WineGatherStatus> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -779,7 +779,7 @@ export class WineBridgeClient {
     if (!norm) {
       this.emit({
         connState: 'DISCONNECTED',
-        error: '僅允許連線本機 loopback 位址（127.0.0.1 / localhost）',
+        error: '僅允許本機連線位址（127.0.0.1 / localhost）',
       });
       return false;
     }
@@ -901,7 +901,7 @@ export class WineBridgeClient {
   private async postSelfTest(path: string): Promise<WineInputSelfTestStatus> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -922,7 +922,7 @@ export class WineBridgeClient {
   async setInputMode(input: 'off' | 'proxy'): Promise<WineInputStatus | null> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -945,7 +945,7 @@ export class WineBridgeClient {
   private async postMemscan(path: string): Promise<WineMemscanStatus | null> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -965,7 +965,7 @@ export class WineBridgeClient {
   async acceptanceStart(): Promise<WineAcceptanceStatus | null> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }
@@ -1048,7 +1048,7 @@ export class WineBridgeClient {
   private async postAndApply(path: string, body: Record<string, unknown>): Promise<WineBridgeStatus> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
     if (!url) {
-      const err = new Error('僅允許本機 loopback 位址');
+      const err = new Error('僅允許本機連線位址');
       this.emit({ error: err.message });
       throw err;
     }

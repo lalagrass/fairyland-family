@@ -35,7 +35,7 @@ export function shouldProbeBridge(snap: WineBridgeSnapshot, hasSaved: boolean): 
   return hasSaved || snap.lastUpdatedAt !== null;
 }
 
-export function WineRosterCard({ client, onOpen }: { client: WineBridgeClient; onOpen: () => void }) {
+export function WineRosterCard({ client, onOpen, problem = false }: { client: WineBridgeClient; onOpen: () => void; problem?: boolean }) {
   const [snap, setSnap] = useState<WineBridgeSnapshot>(() => client.getSnapshot());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [thumb, setThumb] = useState<string | null>(null);
@@ -104,7 +104,9 @@ export function WineRosterCard({ client, onOpen }: { client: WineBridgeClient; o
       className={`wine-roster-card wine-roster-${card.state}`}
       data-testid="wine-roster-card"
       data-state={card.state}
-      aria-label="官方 Wine 角色，開啟視窗練功面板"
+      data-source="official"
+      data-status={problem ? 'attention' : card.state === 'training' ? 'training' : 'idle'}
+      aria-label="官方視窗角色，開啟視窗練功面板"
       onClick={onOpen}
     >
       <span className="wine-roster-thumb" data-testid="wine-roster-thumb">
@@ -112,14 +114,22 @@ export function WineRosterCard({ client, onOpen }: { client: WineBridgeClient; o
       </span>
       <span className="wine-roster-body">
         <span className="wine-roster-head">
-          <strong>官方 Wine 角色</strong>
+          <strong>官方視窗角色</strong>
+          <span className="pill mode">官方</span>
           <span className={`pill ${card.state === 'training' ? 'run' : card.state === 'idle' ? 'ok' : 'stop'}`} data-testid="wine-roster-state">
             {card.stateLabel}
           </span>
+          {problem && <span className="pill warn">需要處理</span>}
         </span>
+        {([['hp', card.hpPct], ['mp', card.mpPct]] as const).map(([kind, pct]) => pct === null ? null : (
+          <span key={kind} className={`vital vital-${kind}`} data-testid={`wine-roster-${kind}`}>
+            <span>{kind.toUpperCase()}</span>
+            <span className="vital-track"><span className="vital-fill" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></span>
+          </span>
+        ))}
         {card.state === 'offline' || card.state === 'connecting' ? (
           <span className="muted" data-testid="wine-roster-offline">
-            {card.state === 'offline' ? '橋接未開或尚未連線，點此到視窗練功連線。' : '正在連線本機橋接…'}
+            {card.state === 'offline' ? '尚未建立本機連線，點此到視窗練功連線。' : '正在建立本機連線…'}
           </span>
         ) : (
           <>

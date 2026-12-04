@@ -385,13 +385,13 @@ export function WineTrainingPanel({
   return (
     <section className="wine-panel" data-testid="wine-training-panel">
       <div className="wine-head">
-        <h2>Wine 視窗背景自動練功</h2>
+        <h2>官方視窗背景自動練功</h2>
         <span className={connPillClass} data-testid="wine-conn-pill">
           {connLabel}
         </span>
       </div>
       <p className="muted wine-note">
-        透過本機 loopback 橋接（僅限 127.0.0.1／localhost）控制 Wine 視窗背景練功，不搶焦點、不移動系統游標；策略設定自動儲存在本機瀏覽器。
+        透過本機連線（僅限 127.0.0.1／localhost）控制官方視窗背景練功，不搶焦點、不移動系統游標；策略設定自動儲存在本機瀏覽器。
       </p>
 
       <form className="wine-conn-bar" onSubmit={handleConnect}>
@@ -441,7 +441,7 @@ export function WineTrainingPanel({
 
       {!validLoopback && (
         <div className="err" data-testid="wine-url-warn">
-          僅允許本機 loopback 位址（例如 http://127.0.0.1:4182）
+          僅允許本機連線位址（例如 http://127.0.0.1:4182）
         </div>
       )}
       {snap.error && (
@@ -618,7 +618,7 @@ export function WineTrainingPanel({
           {previewActive && frame && !previewError ? (
             <img
               src={frame.src}
-              alt="Wine 背景即時畫面預覽"
+              alt="官方視窗背景即時畫面預覽"
               data-testid="wine-preview-img"
               onError={() => setPreviewError(true)}
             />
