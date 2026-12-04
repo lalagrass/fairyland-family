@@ -2,12 +2,12 @@ import { Window } from 'happy-dom';
 import ex from '../src/protocol/examples.json';
 import type { SnapshotMessage } from '../src/protocol';
 import { applyMessage, initialState } from '../src/state';
-import { isProblemStop, memberStatus } from '../src/shell/attention';
+import { isProblemStop, memberStatus, overviewColumn } from '../src/shell/attention';
 import { assert, done, suite } from './helpers';
 
 const win = new Window({ url: 'http://localhost/family/' });
 Object.assign(globalThis, { window: win, document: win.document, localStorage: win.localStorage,
-  HTMLElement: win.HTMLElement, HTMLInputElement: win.HTMLInputElement, Element: win.Element, Node: win.Node,
+  MutationObserver: win.MutationObserver, NodeFilter: win.NodeFilter, Event: win.Event, CustomEvent: win.CustomEvent, HTMLElement: win.HTMLElement, HTMLInputElement: win.HTMLInputElement, Element: win.Element, Node: win.Node,
   getComputedStyle: win.getComputedStyle.bind(win), requestAnimationFrame: win.requestAnimationFrame.bind(win),
   cancelAnimationFrame: win.cancelAnimationFrame.bind(win) });
 const { mountUi } = await import('../src/ui');
@@ -67,5 +67,24 @@ for (const [step, key] of [['patrol', 'wine-patrol-ax'], ['battle', 'f10-skill-p
 assert(!id('train-step-patrol')!.hidden && id('train-step-stop')!.hidden, '預設只顯示第一步');
 flushSync(() => id('train-step-btn-stop')!.click());
 assert(id('train-step-patrol')!.hidden && !id('train-step-stop')!.hidden, '只顯示選中那步的設定');
+suite('F27 PR3 分頁、地圖、總覽與手機抽屜');
+for (const [outer, key] of [['page-character', 'quest-panel'], ['page-character', 'dispatch-panel'], ['page-character', 'work-queue'], ['page-map', 'wine-path-panel'], ['page-map', 'world-map-panel'], ['page-map', 'scene'], ['page-overview', 'family-overview'], ['page-overview', 'offline-recap']]) {
+  assert(inside(outer!, key!), `${outer} 有 ${key}`);
+}
+assert(mount.querySelectorAll('[data-testid="character-stats"]').length === 1 && inside('character-stats', 'gold'), '角色數值只有一張表');
+assert(['running', 'waiting', 'idle'].every(k => id(`overview-column-${k}`) !== null), '家族總覽三欄');
+assert(inside('overview-column-idle', 'overview-item') && !inside('overview-column-running', 'overview-item'), '閒置角色在第三欄');
+assert(overviewColumn('training') === 'running' && overviewColumn('training', 'PAUSED') === 'waiting' && overviewColumn('idle', undefined, true) === 'waiting'
+  && overviewColumn('attention', 'PAUSED') === 'idle', '三欄歸類：需要處理優先，其次等待中');
+const logTab = [...mount.querySelectorAll('[data-testid="mobile-tabs"] [role="tab"]')].find(el => el.textContent === '紀錄') as unknown as HTMLElement;
+flushSync(() => logTab.click());
+const drawer = () => win.document.querySelector('[data-testid="log-drawer"]');
+assert(drawer()?.querySelector('[data-testid="cmd-input"]') !== null && drawer()?.querySelector('[data-testid="log"]') !== null, '手機「紀錄」打開抽屜，內含事件流與指令輸入');
+assert(win.document.querySelectorAll('[data-testid="log"]').length === 1, '事件流只有一份');
+flushSync(() => (win.document.querySelector('[data-testid="log-drawer-close"]') as unknown as HTMLElement).click());
+assert(drawer() === null && id('cmd-input') !== null, '關閉抽屜後事件流回到右欄');
+const chip = () => q('[data-testid="log-filter-tag"] [data-value="系統"]')!;
+flushSync(() => chip().click());
+assert(chip().getAttribute('aria-pressed') === 'true', '事件流標籤晶片可切換');
 ui.unmount();
 done();

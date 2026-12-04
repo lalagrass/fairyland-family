@@ -85,6 +85,8 @@ try {
   // 沒裝 Playwright 自帶的瀏覽器時，可用 FM7_CHROME 指到系統的 Chrome。
   browser = await playwright.chromium.launch(process.env.FM7_CHROME ? { executablePath: process.env.FM7_CHROME } : {});
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // 回放驗收不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.goto(base, { waitUntil: 'networkidle' });
@@ -123,6 +125,9 @@ try {
   await page.locator('[data-testid="region"][data-region-id="r-f7b"]').waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
 
+  // 角色區域在「角色與物品」分頁（預設），任務鏈區域在「任務與採集」分頁。
+  const showTab = id => page.getByRole('tablist', { name: '目前角色工作台' }).getByRole('tab', { name: id, exact: true }).click();
+
   const read = () => page.evaluate(() => {
     const visible = e => e && e.offsetParent !== null;
     const hero = document.querySelector('[data-testid="region"]');
@@ -143,6 +148,8 @@ try {
   let r = await read();
   await check(r.hero === '區域 虛構乙區' && r.heroVisible, `1280px：角色總覽顯示目前區域（${r.hero}）`, 'desktop-1280');
   await check(r.members.includes('區域 虛構乙區') && r.members.includes('區域 未知'), `1280px：名冊每人顯示區域，沒給的是未知（${r.members.join('、')}）`, 'desktop-1280');
+  await showTab('任務與採集');
+  r = { ...r, selectVisible: (await read()).selectVisible };
   await check(r.options.join('|') === '不限區域|虛構甲區|虛構乙區', `1280px：區域選單來自宿主（${r.options.join('|')}）`, 'desktop-1280');
   await check(r.resumeDisabled === true, '1280px：沒有可續跑的停工時續跑鍵停用', 'desktop-1280');
   await check(r.scrollWidth <= 1280, `1280px：沒有水平溢出（${r.scrollWidth}）`, 'desktop-1280');
@@ -156,6 +163,7 @@ try {
     await check(false, '1280px：區域選單看得到', 'desktop-1280-select');
   }
 
+  await showTab('角色與物品');
   await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForTimeout(400);
   r = await read();

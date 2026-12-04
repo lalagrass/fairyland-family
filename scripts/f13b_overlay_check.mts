@@ -315,6 +315,8 @@ async function holdReplay(): Promise<void> {
     await waitForHttp(base, vite, viteLog, 20000);
     browser = await pw.chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // 不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
     const pageErrors: string[] = [];
     page.on('pageerror', (err: Error) => pageErrors.push(err.message));
     await page.goto(base, { waitUntil: 'domcontentloaded' });

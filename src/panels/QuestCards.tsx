@@ -4,7 +4,7 @@ import { questCardsLayout, type QuestCardModel } from './questCardModel';
 
 /**
  * F9 任務卡片（fairyland-family#50）：目標、地點、進度、獎勵、誰在做。
- * 版面用 CSS Grid＋container query（style.css `.quest-cards`）；寬度另外量一次寫進 data-layout／data-columns，
+ * F27 起是單欄精簡列表，按「詳情」展開；寬度量一次寫進 data-layout／data-columns，
  * 方便測試與除錯。卡片只顯示宿主快照的內容，按鈕交給既有的跨圖移動（NAV）與任務自動推進。
  */
 
@@ -101,6 +101,12 @@ function AssignMenu({ card, members, viewCharacterId, running, onAssign }: {
 export function QuestCards(props: QuestCardsProps) {
   const [ref, width] = useContainerWidth(props.initialWidth ?? 0);
   const layout = questCardsLayout(width);
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  const toggle = (id: number) => setExpanded(prev => {
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
   return (
     <div
       ref={ref}
@@ -113,6 +119,7 @@ export function QuestCards(props: QuestCardsProps) {
         {props.cards.map(card => {
           const isAutoRunning = props.activeQuestId === card.questId || card.owner.mode === 'AUTO' || card.owner.mode === 'PENDING';
           const actionable = card.status !== 'COMPLETED';
+          const open = expanded.has(card.questId);
           return (
             <li
               key={card.questId}
@@ -126,29 +133,37 @@ export function QuestCards(props: QuestCardsProps) {
               <div className="quest-card-head">
                 <span className={card.statusCls}>{card.statusText}</span>
                 <b className="quest-card-title" data-testid="quest-card-title">{card.title}</b>
+                <span className="muted">{card.progress}</span>
+                {card.owner.mode !== 'NONE' && <span className="muted">{card.owner.text}</span>}
+                <button type="button" className="item quest-card-more" data-testid="quest-card-more" aria-expanded={open}
+                  onClick={() => toggle(card.questId)}>
+                  {open ? '收起' : '詳情'}
+                </button>
               </div>
-              <dl className="quest-card-fields">
-                <dt>目標</dt>
-                <dd data-testid="quest-card-goal">{card.goal}</dd>
-                <dt>地點</dt>
-                <dd data-testid="quest-card-location">{card.location}</dd>
-                <dt>進度</dt>
-                <dd data-testid="quest-card-progress">
-                  <span>{card.progress}</span>
-                  {card.objectives.length > 0 && (
-                    <ul className="quest-card-objectives">
-                      {card.objectives.map((o, i) => (
-                        <li key={i} className={o.met ? 'met' : ''}>{`${o.met ? '✓' : '…'} ${o.text}（${o.progress}）`}</li>
-                      ))}
-                    </ul>
-                  )}
-                </dd>
-                <dt>獎勵</dt>
-                <dd data-testid="quest-card-reward">{`${card.rewardExp}／${card.rewardCoins}`}</dd>
-                <dt>誰在做</dt>
-                <dd data-testid="quest-card-owner">{card.owner.text}</dd>
-              </dl>
-              <div className="quest-card-foot muted">{`委託人 ${card.giver}｜需求 ${card.minLevel}`}</div>
+              <div className="quest-card-detail" data-testid="quest-card-detail" hidden={!open}>
+                <dl className="quest-card-fields">
+                  <dt>目標</dt>
+                  <dd data-testid="quest-card-goal">{card.goal}</dd>
+                  <dt>地點</dt>
+                  <dd data-testid="quest-card-location">{card.location}</dd>
+                  <dt>進度</dt>
+                  <dd data-testid="quest-card-progress">
+                    <span>{card.progress}</span>
+                    {card.objectives.length > 0 && (
+                      <ul className="quest-card-objectives">
+                        {card.objectives.map((o, i) => (
+                          <li key={i} className={o.met ? 'met' : ''}>{`${o.met ? '✓' : '…'} ${o.text}（${o.progress}）`}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </dd>
+                  <dt>獎勵</dt>
+                  <dd data-testid="quest-card-reward">{`${card.rewardExp}／${card.rewardCoins}`}</dd>
+                  <dt>誰在做</dt>
+                  <dd data-testid="quest-card-owner">{card.owner.text}</dd>
+                </dl>
+                <div className="quest-card-foot muted">{`委託人 ${card.giver}｜需求 ${card.minLevel}`}</div>
+              </div>
               {actionable && (
                 <div className="quest-card-actions">
                   <button

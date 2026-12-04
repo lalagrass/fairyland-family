@@ -37,6 +37,13 @@ Object.assign(globalThis, {
 const { flushSync } = await import('react-dom');
 const { mountUi } = await import('../src/ui');
 
+/** 輪詢到條件成立；上限只用來避免卡死，不靠固定等待猜時間。 */
+const waitFor = async (cond: () => boolean, timeoutMs = 10_000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (!cond() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+  return cond();
+};
+
 const flushUi = async () => {
   await Promise.resolve();
   await new Promise(resolve => setTimeout(resolve, 15));
@@ -168,7 +175,7 @@ function makeFakeBridge() {
   return {
     calls,
     sockets,
-    failNextFrame: () => { frameFailures++; },
+    setFrameFailing: (v: boolean) => { frameFailures = v ? Number.POSITIVE_INFINITY : 0; },
     setReachable: (v: boolean) => { reachable = v; },
     getStatus: () => status,
     setStatus: (next: WineBridgeStatus) => {
@@ -254,7 +261,7 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
 
   assert(fake.calls.length === 0, '掛載 UI 時不應自動發起橋接連線');
   const workbenchTabs = root.querySelectorAll('[data-testid="character-workbench"] [role="tab"]');
-  assert(workbenchTabs.length === 6, `工作台應有 6 頁籤（含取代頂部按鈕的「採集補給」）（實際：${workbenchTabs.length}）`);
+  assert(workbenchTabs.length === 4, `工作台應有 4 頁籤（練功、任務與採集、角色與物品、技能）（實際：${workbenchTabs.length}）`);
   const mobileTabs = root.querySelectorAll('[data-testid="mobile-tabs"] [role="tab"]');
   assert(mobileTabs.length === 4, '手機版主分頁列維持 4 個分頁');
 
@@ -423,14 +430,15 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
   const interval = root1.querySelector('select[data-testid="wine-preview-interval"]') as unknown as HTMLSelectElement;
   interval.value = '500';
   interval.dispatchEvent(new win.Event('change', { bubbles: true }) as unknown as Event);
-  fake.failNextFrame();
+  fake.setFrameFailing(true);
   await flushUi();
   fake.setReachable(true);
   (root1.querySelector('[data-testid="wine-connect-btn"]') as unknown as HTMLButtonElement).click();
   await flushUi();
 
-  assert(root1.querySelector('[data-testid="wine-preview-empty"]')?.textContent?.includes('尚未取得') ?? false, '暫時擷取失敗顯示狀態');
-  await new Promise(resolve => setTimeout(resolve, 550));
+  assert(await waitFor(() => root1.querySelector('[data-testid="wine-preview-empty"]')?.textContent?.includes('尚未取得') ?? false), '暫時擷取失敗顯示狀態');
+  fake.setFrameFailing(false);
+  await waitFor(() => root1.querySelector('[data-testid="wine-preview-img"]') !== null);
   const img = root1.querySelector('[data-testid="wine-preview-img"]') as unknown as HTMLImageElement | null;
   assert(img !== null && img.src.startsWith('blob:'), '自動重試成功後顯示本機影格');
   assert(fake.calls.some(c => c.url === 'http://127.0.0.1:4195/frame?overlay=1&w=480'), '從使用者輸入的橋接取得影格');
@@ -442,7 +450,7 @@ assert(bridgeWebSocketUrl('http://127.0.0.1:4182') === 'ws://127.0.0.1:4182/even
   await flushUi();
   assert(root1.querySelector('[data-testid="wine-preview-img"]') === null, '暫停預覽後隱藏圖片');
   toggleBtn.click();
-  await flushUi();
+  await waitFor(() => root1.querySelector('[data-testid="wine-preview-img"]') !== null);
   assert(root1.querySelector('[data-testid="wine-preview-img"]') !== null, '重新開啟預覽後恢復圖片');
 
   (root1.querySelector('[data-testid="wine-disconnect-btn"]') as unknown as HTMLButtonElement).click();

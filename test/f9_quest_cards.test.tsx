@@ -156,11 +156,10 @@ suite('F9: 沒有出處的值顯示「未知」，不自補');
   assert(bgActive.owner.mode === 'AUTO' && bgActive.owner.text.includes('乙') && bgActive.owner.text.includes('背景推進中'), '背景派工通道推進時顯示背景推進中');
 }
 
-suite('F9: 寬版多欄、窄版單欄');
+suite('F9: 單欄精簡列表、窄版分界');
 {
-  assert(questCardsLayout(1280).columns >= 3 && !questCardsLayout(1280).narrow, '1280px：多欄');
-  assert(questCardsLayout(QUEST_CARDS_NARROW_BELOW).columns === 1 && !questCardsLayout(QUEST_CARDS_NARROW_BELOW).narrow, '480px：寬版但只放得下一欄');
-  assert(questCardsLayout(750).columns === 3, '750px：三欄');
+  assert(questCardsLayout(1280).columns === 1 && !questCardsLayout(1280).narrow, '1280px：寬版單欄精簡列表');
+  assert(!questCardsLayout(QUEST_CARDS_NARROW_BELOW).narrow, '480px：寬版');
   assert(questCardsLayout(360).narrow && questCardsLayout(360).columns === 1, '360px：窄版單欄');
   assert(questCardsLayout(0).narrow && questCardsLayout(Number.NaN).columns === 1, '量不到寬度時當窄版');
 }

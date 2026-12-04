@@ -169,7 +169,7 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   const aux = { nav: { phase: 'IDLE' as const, goal: null, route: [], text: '閒置' }, strategy: 'MANUAL' as const, known: [] };
   ui.render(s, 'RUNNING', aux);
 
-  await selectPage('總覽');
+  await selectPage('角色與物品');
   const stats = root.querySelector('[data-testid="character-stats"]')?.textContent ?? '';
   assert(stats.includes('測試職業'), '角色面板顯示快照裡的職業');
   assert(!stats.includes('屬性') && !stats.includes('經驗') && !stats.includes('快照沒有'), '一般模式不列快照沒有的欄位，也不補數字');
@@ -194,7 +194,7 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   const firstSkill = root.querySelector('[data-testid="skill-row"]')?.getAttribute('data-skill-id');
   assert(firstSkill === '2', `名稱排序後第一列是 aaaa（實際 ${firstSkill}）`);
 
-  await selectPage('物品欄');
+  await selectPage('角色與物品');
   const bagRows = () => [...root.querySelectorAll('[data-testid="wh-deposit-item"]')].map(el => el.getAttribute('data-item-id'));
   assert(bagRows().includes('50001'), '背包列出快照物品');
   const filter = root.querySelector('[data-testid="bag-filter"]') as HTMLInputElement | null;
@@ -225,7 +225,7 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   ui.render(applyMessage(s, updated, 30), 'RUNNING', aux);
   assert(settings?.getAttribute('data-state') === 'active' && settings.textContent?.includes('另一份角色快照') === true,
     '刷新快照後維持練功頁並顯示目前角色');
-  await selectPage('物品欄');
+  await selectPage('角色與物品');
   assert(filter?.value === '生命', '返回物品欄時保留篩選');
   win.close();
 }

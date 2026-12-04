@@ -105,19 +105,19 @@ try {
     if (scrollWidth > width) throw new Error(`${width}px 有水平溢出：${scrollWidth}px`);
   };
 
-  await activePane('總覽').waitFor();
+  await activePane('角色與物品').waitFor();
   await assertNoOverflow(1280);
   await page.locator('[data-testid="family-bar"]').waitFor();
   await page.locator('[data-testid="log"]').waitFor();
-  await tab('總覽').focus();
-  await page.keyboard.press('ArrowRight');
-  await activePane('練功').waitFor();
-  await assertNoOverflow(1280);
+  await tab('角色與物品').focus();
   await page.keyboard.press('ArrowRight');
   await activePane('技能').waitFor();
   await assertNoOverflow(1280);
-  await page.keyboard.press('ArrowRight');
-  await activePane('物品欄').waitFor();
+  for (const name of ['任務與採集', '練功', '角色與物品']) {
+    await tab(name).click();
+    await activePane(name).waitFor();
+    await assertNoOverflow(1280);
+  }
   await page.waitForSelector('[data-testid="wh-deposit-item"]', { timeout: 5000 });
   await assertNoOverflow(1280);
   const bagPanel = page.getByTestId('inventory-panel');
@@ -130,7 +130,7 @@ try {
   await page.screenshot({ path: path.join(outDir, 'desktop-1280.png'), fullPage: true });
 
   await page.setViewportSize({ width: 360, height: 800 });
-  await activePane('物品欄').waitFor();
+  await activePane('角色與物品').waitFor();
   await assertNoOverflow(360);
   const bagMobile = await bagPanel.boundingBox();
   const warehouseMobile = await warehouse.boundingBox();

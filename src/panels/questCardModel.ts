@@ -11,9 +11,6 @@ export const UNKNOWN_TEXT = '未知';
 
 /** 窄版（手機）分界，與 style.css `@container quest-cards (max-width: 479px)` 相同。 */
 export const QUEST_CARDS_NARROW_BELOW = 480;
-/** 寬版每張卡片的最小寬度與間距，與 style.css 的 `minmax(240px, 1fr)`／`gap: 10px` 相同。 */
-export const QUEST_CARD_MIN_WIDTH = 240;
-export const QUEST_CARD_GAP = 10;
 
 export type QuestStatus = SnapshotQuestEntry['status'];
 
@@ -31,11 +28,9 @@ export interface QuestCardsLayout {
   columns: number;
 }
 
-/** 容器寬度 → 欄數。量不到寬度（0／NaN）時當成窄版單欄。 */
+/** 容器寬度 → 版面。任務是單欄精簡列表；量不到寬度（0／NaN）時當成窄版。 */
 export function questCardsLayout(width: number): QuestCardsLayout {
-  if (!Number.isFinite(width) || width < QUEST_CARDS_NARROW_BELOW) return { narrow: true, columns: 1 };
-  const columns = Math.max(1, Math.floor((width + QUEST_CARD_GAP) / (QUEST_CARD_MIN_WIDTH + QUEST_CARD_GAP)));
-  return { narrow: false, columns };
+  return { narrow: !Number.isFinite(width) || width < QUEST_CARDS_NARROW_BELOW, columns: 1 };
 }
 
 export interface QuestCardGo {

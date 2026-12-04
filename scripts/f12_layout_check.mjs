@@ -179,14 +179,15 @@ const TAB = label => `[data-testid="character-workbench"] [role="tab"]:text-is("
 const panels = [
   ['map', '遊戲畫面', '[data-testid="game-stage-panel"]'],
   ['map', '世界地圖', '[data-testid="world-map-panel"]'],
-  ['overview', '派工', '[data-testid="dispatch-panel"]'],
-  ['character', '角色', '[data-testid="character-stats"]', TAB('總覽')],
+  ['overview', '家族總覽', '[data-testid="family-overview"]'],
+  ['character', '角色', '[data-testid="character-stats"]', TAB('角色與物品')],
+  ['character', '物品欄', '[data-testid="inventory-panel"]', TAB('角色與物品')],
   ['character', '練功', '[data-testid="wine-training-panel"]', '[data-testid="tab-wine"]'],
   ['character', '停機條件步驟', '[data-testid="char-strategy-panel"]', '[data-testid="train-step-btn-stop"]'],
+  ['character', '派工', '[data-testid="dispatch-panel"]', TAB('任務與採集')],
+  ['character', '任務卡', '[data-testid="quest-cards"]', TAB('任務與採集')],
   ['character', '技能', '[data-testid="skill-panel"]', TAB('技能')],
-  ['character', '物品欄', '[data-testid="inventory-panel"]', TAB('物品欄')],
-  ['character', '視窗尋路', '[data-testid="wine-path-panel"]', '[data-testid="tab-wine-path"]'],
-  ['character', '任務卡', '[data-testid="quest-cards"]'],
+  ['map', '視窗尋路', '[data-testid="wine-path-panel"]', '[data-testid="tab-wine-path"]'],
   ['settings', '系統設定', '[data-testid="f10-view-mode"]'],
   ['settings', '本機連線與診斷', '[data-testid="wine-diagnostics"]'],
   ['logs', '事件流', '[data-testid="log"]'],
@@ -234,9 +235,12 @@ try {
       await show(selector);
       await check(await page.locator(selector).first().isVisible(), `${width}：${name} 點得到`, `panel-${width}-${name}`);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await assertCharacterSwitch(`${width}-${name}`);
+      if (!(await page.locator('[data-testid="log-drawer"]').count())) await assertCharacterSwitch(`${width}-${name}`);
       await assertNoOverflow(`${width}-${name}`);
       if (narrow) await assertTargets(`${width}-${name}`);
+      // 手機的紀錄是抽屜，看完收起。
+      const close = page.locator('[data-testid="log-drawer-close"]');
+      if (await close.count()) await close.click();
     }
     if (!narrow) await assertTargets(`${width}-panels`);
     await goPage('character', narrow);
