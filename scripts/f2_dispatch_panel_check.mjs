@@ -31,7 +31,7 @@ if (!playwright?.chromium) {
   process.exit(2);
 }
 
-const vite = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], {
+const vite = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
   cwd: root,
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -65,6 +65,8 @@ try {
   await waitForServer();
   const browser = await playwright.chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // 回放驗收不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.goto(base, { waitUntil: 'networkidle' });
@@ -74,10 +76,13 @@ try {
   await page.evaluate(async () => {
     const { PROTOCOL_VERSION } = await import('/family/src/protocol/index.ts');
     const ctrl = window.__family.controller;
+    // 回放會一直送自己的快照，所以每 200ms 檢查一次，被蓋掉就再塞回虛構成員。
+    const apply = () => {
+    if (ctrl.state.snapshot?.family?.members?.some(m => m.characterId === 'char_f2_b')) return;
     const cid = ctrl.state.characterId;
     const snap = JSON.parse(JSON.stringify(ctrl.state.snapshot));
     const member = (id, name) => ({
-      characterId: id, name, level: 5, mapId: snap.mapId, mapName: snap.mapName, x: 100, y: 100, gold: 10, satiety: 90,
+      characterId: id, name, level: 5, mapId: snap.mapId, mapName: snap.mapName, region: snap.region ?? null, x: 100, y: 100, gold: 10, satiety: 90,
       inventoryCount: 0, inventoryCap: 40, inBattle: false, inventory: [], workSkills: {},
     });
     snap.family = { activeCharacterId: cid, maxSlots: 5, warehouse: { gold: 0, cap: 200, items: [] }, members: [member(cid, '甲'), member('char_f2_b', '乙')] };
@@ -85,7 +90,10 @@ try {
       status: 'AVAILABLE',
       points: [{ id: 'g1', name: '虛構點', mapId: snap.mapId, mapName: snap.mapName, x: 120, y: 100, skillId: 5, skillName: '挖礦', requiredToolItemId: null, materials: [{ itemId: 90001, name: '虛構礦石', reqLevel: 1 }] }],
     };
-    ctrl.receive({ v: PROTOCOL_VERSION, characterId: cid, ts: Date.now(), kind: 'snapshot', seq: 99001, reason: 'REQUESTED', snapshot: snap });
+    ctrl.receive({ v: PROTOCOL_VERSION, characterId: cid, ts: Date.now(), kind: 'snapshot', seq: Date.now(), reason: 'REQUESTED', snapshot: snap });
+    };
+    apply();
+    setInterval(apply, 200);
   });
 
   const noOverflow = async (w, label) => {
@@ -98,6 +106,7 @@ try {
     check(boxes.length > 0 && boxes.every(b => b.left >= -1 && b.right <= w + 1), `${label}：派工面板的控制項都在畫面內（${boxes.length} 個）`);
   };
 
+  await page.locator('[data-testid="tab-wine-gather"]').click();
   await page.locator('[data-testid="dispatch-panel"]').waitFor();
   check((await page.locator('[data-testid="dispatch-row"]').count()) === 2, '1280px：兩位成員各一列派工');
   await noOverflow(1280, '1280px');
@@ -114,9 +123,9 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="dispatch-row"][data-character-id="char_f2_b"] [data-testid="dispatch-status"]')?.textContent?.includes('玩家停止'), null, { timeout: 5000 });
   check(true, '1280px：停止後狀態列寫出停工原因');
 
-  // 手機寬度：先切到名冊分頁
+  // 手機寬度：派工在角色頁的「任務與採集」分頁
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByRole('tab', { name: /名冊/ }).click();
+  await page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: '角色' }).click();
   await page.locator('[data-testid="dispatch-panel"]').waitFor({ state: 'visible' });
   await noOverflow(360, '360px');
   await inView(360, '360px');

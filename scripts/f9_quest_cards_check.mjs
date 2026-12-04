@@ -1,4 +1,4 @@
-// F9 任務卡片的瀏覽器驗收：1280px 多欄、360px 單欄、都沒有水平溢出；「派給角色」能打開成員清單。
+// F9 任務卡片的瀏覽器驗收：單欄精簡列表可展開、都沒有水平溢出；「派給角色」能打開成員清單。
 // 截圖只在失敗時存（覆蓋 test-results/f9-shots/），成功不存任何檔案。
 //
 //   FM7_PLAYWRIGHT=/opt/node-tools/node_modules/playwright node scripts/f9_quest_cards_check.mjs
@@ -82,6 +82,8 @@ try {
   await waitForServer();
   browser = await playwright.chromium.launch();
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // 回放驗收不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.goto(base, { waitUntil: 'networkidle' });
@@ -119,6 +121,7 @@ try {
     setInterval(apply, 200);
   });
   await inject();
+  await page.locator('[data-testid="tab-wine-gather"]').click();
   await page.locator('[data-testid="quest-entry"][data-quest-id="99101"]').waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
 
@@ -137,11 +140,15 @@ try {
 
   let l = await layout();
   await check(l.count === 5, `1280px：5 張卡片（${l.count}）`, 'desktop-1280');
-  await check(l.firstRow >= 2 && l.dataLayout === 'wide', `1280px：多欄（第一列 ${l.firstRow} 張，data-layout=${l.dataLayout}）`, 'desktop-1280');
+  await check(l.firstRow === 1 && l.dataLayout === 'wide', `1280px：單欄精簡列表（第一列 ${l.firstRow} 張，data-layout=${l.dataLayout}）`, 'desktop-1280');
   await check(l.scrollWidth <= 1280, `1280px：沒有水平溢出（${l.scrollWidth}）`, 'desktop-1280');
   await check(l.unknown, '1280px：宿主沒給的值顯示「未知」', 'desktop-1280');
 
-  await page.locator('[data-testid="quest-entry"][data-quest-id="99103"] [data-testid="quest-card-assign-btn"]').click();
+  const first = page.locator('[data-testid="quest-entry"][data-quest-id="99103"]');
+  await check(!(await first.locator('[data-testid="quest-card-detail"]').isVisible()), '1280px：詳情預設收起', 'desktop-1280');
+  await first.locator('[data-testid="quest-card-more"]').click();
+  await check(await first.locator('[data-testid="quest-card-goal"]').isVisible(), '1280px：展開看得到詳情', 'desktop-1280');
+  await first.locator('[data-testid="quest-card-assign-btn"]').click();
   const menu = page.locator('[data-testid="quest-card-assign-menu"]');
   await menu.waitFor({ timeout: 3000 }).catch(() => {});
   await check((await menu.locator('[data-testid="quest-card-assign-member"]').count()) === 2, '1280px：「派給角色」列出兩位成員', 'desktop-1280-assign');

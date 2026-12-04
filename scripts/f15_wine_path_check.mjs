@@ -101,11 +101,14 @@ try {
   await waitForHttp(base, vite, viteLog, 20000);
   browser = await pw.chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1 });
+  // 不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
   page.on('pageerror', err => {
     pageErrors.push(err.message);
     console.log(`PAGEERROR ${err.message}`);
   });
   await page.goto(base, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: '地圖' }).click();
   await page.locator('[data-testid="tab-wine-path"]').click();
   await page.locator('[data-testid="wine-path-panel"]').waitFor({ state: 'visible' });
   const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
@@ -122,6 +125,7 @@ try {
   await page.locator('[data-testid="wine-conn-pill"]').filter({ hasText: '已連線' }).waitFor({ timeout: 15000 });
   console.log('PASS bridge connected');
 
+  await page.locator('[data-testid="nav-map"]').click();
   await page.locator('[data-testid="tab-wine-path"]').click();
   const map = page.locator('[data-testid="wine-nav-map"]');
   await map.waitFor({ state: 'visible', timeout: 15000 });

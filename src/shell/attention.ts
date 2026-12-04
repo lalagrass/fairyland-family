@@ -48,6 +48,15 @@ export function memberStatus(input: {
   return { status: 'idle', doing: '目前沒有工作' };
 }
 
+export type OverviewColumn = 'running' | 'waiting' | 'idle';
+
+/** 家族總覽三欄。需要處理的歸在「閒置或需要處理」；暫停中的派工、等背景快照的任務算等待中。 */
+export function overviewColumn(status: RosterStatus, dispatchPhase?: DispatchRecord['phase'], pending = false): OverviewColumn {
+  if (status === 'attention') return 'idle';
+  if (pending || dispatchPhase === 'PAUSED' || dispatchPhase === 'WAITING_VIEW') return 'waiting';
+  return status === 'training' ? 'running' : 'idle';
+}
+
 /** 官方視窗需要處理的原因；沒有問題回 null。從沒設定過本機連線的人不提示。 */
 export function wineProblem(snap: WineBridgeSnapshot, hasSaved: boolean, nowMs: number): string | null {
   if (snap.connState === 'DISCONNECTED') {

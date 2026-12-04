@@ -87,6 +87,8 @@ try {
   // 沒裝 Playwright 自帶的瀏覽器時，可用 FM7_CHROMIUM 指定系統的 Chrome／Chromium。
   browser = await playwright.chromium.launch(process.env.FM7_CHROMIUM ? { executablePath: process.env.FM7_CHROMIUM } : {});
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // 回放驗收不碰本機正在跑的橋接。
+  await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.goto(base, { waitUntil: 'networkidle' });
@@ -182,7 +184,7 @@ try {
     setInterval(apply, 200);
   });
 
-  await page.locator('[data-testid="nav-overview"]').click();
+  await page.locator('[data-testid="tab-wine-gather"]').click();
   const rows = page.locator('[data-testid="dispatch-row"]');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="dispatch-row"]').length === 2, null, { timeout: 10000 }).catch(() => {});
   await check((await rows.count()) === 2, `1280px：派工面板列出兩位成員（${await rows.count()}）`, 'desktop-1280');
@@ -214,14 +216,9 @@ try {
   await check(overflow1280 <= 1280, `1280px：沒有水平溢出（${overflow1280}）`, 'desktop-1280');
 
   await page.setViewportSize({ width: 360, height: 800 });
-  const tabs = page.locator('[data-testid="mobile-tabs"] > *');
-  let shown = false;
-  for (let i = 0; i < (await tabs.count()) && !shown; i++) {
-    await tabs.nth(i).click();
-    await page.waitForTimeout(200);
-    shown = await page.locator('[data-testid="dispatch-panel"]').isVisible();
-  }
-  await check(shown, '360px：有分頁能看到派工面板', 'mobile-360');
+  await page.locator('[data-testid="mobile-tabs"] [role="tab"]', { hasText: '角色' }).click();
+  const shown = await page.locator('[data-testid="dispatch-panel"]').isVisible();
+  await check(shown, '360px：角色頁的任務與採集分頁看得到派工面板', 'mobile-360');
   const w360 = await page.evaluate(() => document.documentElement.scrollWidth);
   await check(w360 <= 360, `360px：沒有水平溢出（${w360}）`, 'mobile-360');
   const btns = await page.locator('[data-testid="dispatch-panel"] button').evaluateAll(els =>

@@ -5,7 +5,9 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Badge, Callout, SegmentedControl, Theme } from '@radix-ui/themes';
 import { FAMILY_THEME } from './shell/theme';
-import { ROSTER_STATUS_LABEL, isProblemStop, memberStatus, wineProblem } from './shell/attention';
+import { ROSTER_STATUS_LABEL, isProblemStop, memberStatus, overviewColumn, wineProblem } from './shell/attention';
+import { FamilyOverview, type OverviewEntry } from './panels/FamilyOverview';
+import { wineRosterCard } from './wine/wineRosterCard';
 import { workbenchTabFromLocation, type WorkbenchTab } from './workbenchTab';
 import type {
   PluginCommand,
@@ -47,7 +49,7 @@ import { DEFAULT_CHAIN_CONFIG } from './automation/questPlan';
 import { CHAIN_STOP_REASON_LABEL, regionLabel, type ChainStopReason } from './automation/regionPlan';
 import type { WelcomeRecapSummary } from './dv7_recap';
 import { initialState, type FamilyState, type LogTag } from './state';
-import { CharacterStats } from './panels/CharacterStats';
+import { CharacterStats, type StatRow } from './panels/CharacterStats';
 import { ItemColumn } from './panels/ItemColumn';
 import { ItemMoveRoot } from './panels/ItemMoveRoot';
 import { PanelMark } from './panels/marks';
@@ -456,12 +458,20 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
   const [page, setPage] = useState<Page>('character');
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all');
   const [openMember, setOpenMember] = useState<string | null>(null);
-  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>(() => workbenchTabFromLocation() ?? 'overview');
+  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>(() => {
+    const t = workbenchTabFromLocation();
+    return t && t !== 'map' ? t : 'inventory';
+  });
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const pathRef = useRef<HTMLDivElement>(null);
+  const showPath = () => pathRef.current?.scrollIntoView?.({ block: 'start' });
   useEffect(() => {
     const onHash = () => {
       const t = workbenchTabFromLocation();
-      if (t) { setWorkbenchTab(t); setPage('character'); }
+      if (t === 'map') { setPage('map'); setTimeout(showPath, 0); }
+      else if (t) { setWorkbenchTab(t); setPage('character'); }
     };
+    if (workbenchTabFromLocation() === 'map') onHash();
     globalThis.addEventListener?.('hashchange', onHash);
     return () => globalThis.removeEventListener?.('hashchange', onHash);
   }, []);
@@ -800,19 +810,159 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
       text: `${row.m.name ?? row.m.characterId}：${row.doing}`,
       fix: () => {
         switchView(row.m.characterId, `切換視角 ${row.m.name ?? row.m.characterId}`);
-        openWorkbench('overview');
+        openWorkbench('quests');
       },
     }));
   if (rosterRows.length === 0 && c) {
     const solo = memberStatus({ inBattle: c.inBattle, workLabel: c.activeWork?.label ?? null, queue: aux.queue, dispatch: viewedDispatch });
-    if (solo.status === 'attention') attention.push({ key: 'solo', text: `${c.name ?? state.characterId}：${solo.doing}`, fix: () => openWorkbench('overview') });
+    if (solo.status === 'attention') attention.push({ key: 'solo', text: `${c.name ?? state.characterId}：${solo.doing}`, fix: () => openWorkbench('quests') });
   }
   if (aux.chain && isProblemStop(aux.chain.stopReason)) {
-    attention.push({ key: 'chain', text: aux.chain.text, fix: () => setPage('character') });
+    attention.push({ key: 'chain', text: aux.chain.text, fix: () => openWorkbench('quests') });
   }
   if (wineReason) attention.push({ key: 'official', text: `官方視窗：${wineReason}`,
     fix: () => wineSnap.connState === 'DISCONNECTED' ? setPage('settings') : openWorkbench('wine') });
   const queueEmpty = activeQueue.jobs.length === 0 && activeQueue.phase === 'IDLE' && !activeQueue.stopReason;
+
+  const pendingIds = new Set([
+    ...(aux.pendingQuestAssigns ?? []).map(a => a.characterId),
+    ...(aux.pendingQuestAssign ? [aux.pendingQuestAssign.characterId] : []),
+  ]);
+  const overviewEntries: OverviewEntry[] = rosterRows.map(row => ({
+    key: row.m.characterId,
+    name: row.m.name ?? row.m.characterId,
+    source: 'game',
+    column: overviewColumn(row.status, aux.dispatches?.find(d => d.characterId === row.m.characterId)?.phase, pendingIds.has(row.m.characterId)),
+    attention: row.status === 'attention',
+    doing: row.doing,
+    open: () => { switchView(row.m.characterId, `切換視角 ${row.m.name ?? row.m.characterId}`); setPage('character'); },
+  }));
+  if (rosterRows.length === 0 && c) {
+    const st = memberStatus({ inBattle: c.inBattle, workLabel: c.activeWork?.label ?? null, queue: aux.queue, dispatch: viewedDispatch });
+    overviewEntries.push({ key: 'solo', name: c.name ?? state.characterId ?? '？', source: 'game', column: overviewColumn(st.status, viewedDispatch?.phase),
+      attention: st.status === 'attention', doing: st.doing, open: () => setPage('character') });
+  }
+  const official = wineRosterCard(wineSnap, Date.now());
+  if (wineSnap.connState !== 'DISCONNECTED' || wineReason !== null) {
+    overviewEntries.push({ key: 'official', name: '官方視窗角色', source: 'official',
+      column: wineReason !== null ? 'idle' : official.state === 'connecting' ? 'waiting' : official.state === 'training' ? 'running' : 'idle',
+      attention: wineReason !== null, doing: wineReason ?? (official.job !== '無' && official.job !== '—' ? official.job : official.stateLabel),
+      open: () => openWorkbench('wine') });
+  }
+
+  const statRows: StatRow[] = c ? [
+    c.ruleset === 'revamp' && c.weaponFamily || (!c.className && c.weaponFamily)
+      ? { label: '武器', testid: 'mastery', value: `${c.weaponFamily} Lv.${c.familyLevel ?? 1}｜連擊 Lv.${c.comboLevel ?? 1}` }
+      : { label: '職業', testid: c.className ? 'class-name' : undefined, value: c.className ?? '—' },
+    { label: '金錢', testid: 'gold', value: String(c.gold) },
+    { label: '區域', testid: 'region', data: { 'data-region-id': snap?.region?.regionId ?? '' }, value: regionLabel(snap?.region) },
+    { label: '地圖', testid: 'f10-map', value: sceneTitle },
+    { label: '位置', testid: 'pos', value: `(${c.x}, ${c.y})` },
+    { label: '飽食', testid: 'satiety', value: `${c.satiety ?? 100}/${c.maxSatiety ?? 100}` },
+    { label: '背包', testid: 'bag-cap', value: `${invUsed}/${c.inventoryCap ?? 40}` },
+    { label: '派工', testid: 'f10-dispatch', value: viewedDispatch?.text || '閒置' },
+    { label: '狀態', value: c.inBattle ? '戰鬥中' : '探索中' },
+  ] : [];
+
+  const recapCard = aux.welcomeRecap && (
+        <section className="recap-card" data-testid="welcome-recap-card">
+          <div className="recap-head">
+            <strong>{`歡迎回來，${aux.welcomeRecap.characterName}（離開 ${aux.welcomeRecap.awayText}）`}</strong>
+            <button
+              type="button"
+              className="item"
+              data-testid="welcome-recap-dismiss"
+              onClick={() => handleAction({ kind: 'DISMISS_RECAP', label: '收起回來摘要' })}
+            >
+              收起摘要
+            </button>
+          </div>
+          <div className="char">
+            {aux.welcomeRecap.mapTransition && <span>{`位置變化：${aux.welcomeRecap.mapTransition}`}</span>}
+            {aux.welcomeRecap.levelDelta !== 0 && (
+              <span>{`等級 ${aux.welcomeRecap.levelDelta > 0 ? `+${aux.welcomeRecap.levelDelta}` : aux.welcomeRecap.levelDelta}`}</span>
+            )}
+            {aux.welcomeRecap.goldDelta !== 0 && (
+              <span>{`金錢 ${aux.welcomeRecap.goldDelta > 0 ? `+${aux.welcomeRecap.goldDelta}` : aux.welcomeRecap.goldDelta}`}</span>
+            )}
+            {aux.welcomeRecap.itemDeltas.map(d => (
+              <span key={d.name}>{`${d.name} ${d.delta > 0 ? `+${d.delta}` : d.delta}`}</span>
+            ))}
+          </div>
+          {aux.welcomeRecap.highlights.length > 0 && (
+            <div className="muted">{`離線動態：${aux.welcomeRecap.highlights.join(' ｜ ')}`}</div>
+          )}
+          {aux.welcomeRecap.automation && (
+            <div data-testid="automation-recap">
+              <div>{`停止原因：${aux.welcomeRecap.automation.stopReason}`}</div>
+              <div>{`完成任務：${aux.welcomeRecap.automation.completedQuests.join('、') || '無'}`}</div>
+              <div>{`任務獎勵經驗 +${aux.welcomeRecap.automation.questExp}`}</div>
+            </div>
+          )}
+        </section>
+      );
+
+  // 事件流只有一份：平常在右欄，手機抽屜打開時搬進抽屜。
+  const feed = (
+    <>
+          <section>
+            <div className="log-header">
+              <h2>{devMode ? '事件日誌（時間／標籤／內容／commandId）' : '事件流'}</h2>
+              <div className="log-filters">
+                <div className="chips" role="group" aria-label="標籤過濾" data-testid="log-filter-tag">
+                  {(['ALL', ...LOG_TAGS] as const).map(t => (
+                    <button key={t} type="button" className="chip" data-value={t} aria-pressed={tagFilter === t} onClick={() => setTagFilter(t)}>
+                      {t === 'ALL' ? '全部標籤' : t}
+                    </button>
+                  ))}
+                </div>
+                <div className="chips" role="group" aria-label="角色過濾" data-testid="log-filter-char">
+                  {[['ALL', '全部角色'] as const, ...charFilterOptions].map(([id, name]) => (
+                    <button key={id} type="button" className="chip" data-value={id} aria-pressed={charFilter === id} onClick={() => setCharFilter(id)}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div id="log" data-testid="log">
+              {collapsedLogs.map(e => (
+                <div key={e.id} className={e.level}>
+                  {`${fmtTime(e.at)} `}
+                  <span className={`tag ${TAG_CLASS[e.tag]}`}>{e.tag}</span>
+                  {` ${e.displayText}`}
+                  {e.count > 1 && (
+                    <span className="log-repeat" data-testid="log-repeat">
+                      {` ×${e.count}`}
+                    </span>
+                  )}
+                  {devMode && e.commandId && <span className="cid">{` [${e.commandId}]`}</span>}
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="cmd-section">
+            <h2>文字輸入</h2>
+            <form onSubmit={handleSubmit}>
+              <input
+                type="text"
+                placeholder="例如：前往 村長、採集 青銅礦 2、小石 採集 青銅礦 2"
+                data-testid="cmd-input"
+                autoComplete="off"
+                value={inputValue}
+                onChange={e => setInputValue(e.currentTarget.value)}
+              />
+              <button className="item" type="submit">
+                送出
+              </button>
+            </form>
+            <div className="err" data-testid="input-error">
+              {inputErr}
+            </div>
+            <div className="muted">{INPUT_HELP}</div>
+          </section>
+    </>
+  );
 
   return (
     <Theme {...FAMILY_THEME}>
@@ -971,53 +1121,33 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
         </Callout.Root>
       )}
 
-      <Tabs.Root value={page} onValueChange={v => setPage(v as Page)}>
+      <Tabs.Root value={page} activationMode="manual" onValueChange={v => { if (v !== 'logs') setPage(v as Page); }}>
         <Tabs.List className="mobile-tabs" data-testid="mobile-tabs" aria-label="手機版分頁切換">
           {PAGES.filter(p => p.id !== 'settings').map(p => (
-            <Tabs.Trigger key={p.id} value={p.id} className={`item ${page === p.id ? 'tab-active' : ''}`} onClick={() => setPage(p.id)}>
+            <Tabs.Trigger key={p.id} value={p.id} className={`item ${page === p.id ? 'tab-active' : ''}`}
+              onClick={() => { if (p.id === 'logs') setDrawerOpen(true); else setPage(p.id); }}>
               {p.label}
             </Tabs.Trigger>
           ))}
         </Tabs.List>
       </Tabs.Root>
-
-      {aux.welcomeRecap && (
-        <section className="recap-card" data-testid="welcome-recap-card">
-          <div className="recap-head">
-            <strong>{`歡迎回來，${aux.welcomeRecap.characterName}（離開 ${aux.welcomeRecap.awayText}）`}</strong>
-            <button
-              type="button"
-              className="item"
-              data-testid="welcome-recap-dismiss"
-              onClick={() => handleAction({ kind: 'DISMISS_RECAP', label: '收起回來摘要' })}
-            >
-              收起摘要
-            </button>
-          </div>
-          <div className="char">
-            {aux.welcomeRecap.mapTransition && <span>{`位置變化：${aux.welcomeRecap.mapTransition}`}</span>}
-            {aux.welcomeRecap.levelDelta !== 0 && (
-              <span>{`等級 ${aux.welcomeRecap.levelDelta > 0 ? `+${aux.welcomeRecap.levelDelta}` : aux.welcomeRecap.levelDelta}`}</span>
-            )}
-            {aux.welcomeRecap.goldDelta !== 0 && (
-              <span>{`金錢 ${aux.welcomeRecap.goldDelta > 0 ? `+${aux.welcomeRecap.goldDelta}` : aux.welcomeRecap.goldDelta}`}</span>
-            )}
-            {aux.welcomeRecap.itemDeltas.map(d => (
-              <span key={d.name}>{`${d.name} ${d.delta > 0 ? `+${d.delta}` : d.delta}`}</span>
-            ))}
-          </div>
-          {aux.welcomeRecap.highlights.length > 0 && (
-            <div className="muted">{`離線動態：${aux.welcomeRecap.highlights.join(' ｜ ')}`}</div>
-          )}
-          {aux.welcomeRecap.automation && (
-            <div data-testid="automation-recap">
-              <div>{`停止原因：${aux.welcomeRecap.automation.stopReason}`}</div>
-              <div>{`完成任務：${aux.welcomeRecap.automation.completedQuests.join('、') || '無'}`}</div>
-              <div>{`任務獎勵經驗 +${aux.welcomeRecap.automation.questExp}`}</div>
+      <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="radix-dialog-overlay" />
+          <Dialog.Content className="radix-dialog-content log-drawer" data-testid="log-drawer">
+            <div className="radix-dialog-head">
+              <Dialog.Title>紀錄與指令</Dialog.Title>
+              <Dialog.Close asChild>
+                <button type="button" className="item" data-testid="log-drawer-close">關閉</button>
+              </Dialog.Close>
             </div>
-          )}
-        </section>
-      )}
+            <Dialog.Description className="muted">事件流與文字指令</Dialog.Description>
+            {drawerOpen && feed}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {page !== 'overview' && recapCard}
 
       <div className="shell-grid">
         <nav className="nav-rail" data-testid="nav-rail" aria-label="主要頁面">
@@ -1167,15 +1297,17 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             </div>
             <div ref={setCardSlot} data-testid="train-card-slot" />
             <Tabs.List className="workbench-tabs" aria-label="目前角色工作台">
-              <Tabs.Trigger value="overview" className="item">總覽</Tabs.Trigger>
               <Tabs.Trigger value="wine" className="item" data-testid="tab-wine">練功</Tabs.Trigger>
+              <Tabs.Trigger value="quests" className="item" data-testid="tab-wine-gather">任務與採集</Tabs.Trigger>
+              <Tabs.Trigger value="inventory" className="item">角色與物品</Tabs.Trigger>
               <Tabs.Trigger value="skills" className="item">技能</Tabs.Trigger>
-              <Tabs.Trigger value="inventory" className="item">物品欄</Tabs.Trigger>
-              <Tabs.Trigger value="path" className="item" data-testid="tab-wine-path">視窗尋路</Tabs.Trigger>
-              <Tabs.Trigger value="gather" className="item" data-testid="tab-wine-gather">採集補給</Tabs.Trigger>
             </Tabs.List>
             {/* 保留篩選與捲動狀態；未選頁面用 CSS 從視覺和鍵盤動線一起移除。 */}
-            <Tabs.Content value="overview" forceMount className="workbench-pane">
+            <Tabs.Content value="skills" forceMount className="workbench-pane">
+              <SkillPanel skills={state.staticData?.skills ?? []} workSkills={c?.workSkills}
+                points={snap?.gatherPoints.points} characterName={c?.name ?? viewedId} devMode={devMode} />
+            </Tabs.Content>
+            <Tabs.Content value="inventory" forceMount className="workbench-pane">
               <section data-testid="character">
                 <h2><PanelMark kind="character" />角色</h2>
                 {c ? (
@@ -1183,31 +1315,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                     <PortraitSlot name={c.name} characterId={state.characterId} size="lg" />
                     <div className="hero-meta">
                       <div className="char">
-                        <span>
-                          <b>{c.name ?? state.characterId ?? '？'}</b>
-                          {` Lv.${c.level}`}
-                        </span>
-                        <span>{`HP ${c.hp ?? '?'}/${c.maxHp ?? '?'}`}</span>
-                        <span>{`MP ${c.mp ?? '?'}/${c.maxMp ?? '?'}`}</span>
-                        <span data-testid="gold">{`金錢 ${c.gold}`}</span>
-                        <span data-testid="region" data-region-id={snap?.region?.regionId ?? ''}>{`區域 ${regionLabel(snap?.region)}`}</span>
-                        <span data-testid="f10-map">地圖 {sceneTitle}</span>
-                        <span data-testid="f10-dispatch">派工 {viewedDispatch?.text || '閒置'}</span>
-                        <span data-testid="pos">{`位置 (${c.x}, ${c.y})`}</span>
-                        <span data-testid="satiety">{`飽食 ${c.satiety ?? 100}/${c.maxSatiety ?? 100}`}</span>
-                        <span data-testid="bag-cap">{`背包 ${invUsed}/${c.inventoryCap ?? 40}`}</span>
-                        {c.ruleset === 'revamp' && c.weaponFamily ? (
-                          <span data-testid="mastery">
-                            {`武器 ${c.weaponFamily} Lv.${c.familyLevel ?? 1}｜連擊 Lv.${c.comboLevel ?? 1}`}
-                          </span>
-                        ) : c.className ? (
-                          <span data-testid="class-name">{`職業 ${c.className}`}</span>
-                        ) : c.weaponFamily ? (
-                          <span data-testid="mastery">
-                            {`武器 ${c.weaponFamily} Lv.${c.familyLevel ?? 1}｜連擊 Lv.${c.comboLevel ?? 1}`}
-                          </span>
-                        ) : null}
-                        <span>{c.inBattle ? '戰鬥中' : '探索中'}</span>
+                        <span><b>{c.name ?? state.characterId ?? '？'}</b></span>
                       </div>
                       <WorkProgress work={c.activeWork} now={nowTick} />
                       {(c.isDefending || c.isChanting || (c.statuses && c.statuses.length > 0)) && (
@@ -1220,7 +1328,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                         <UnitStatusRow title="出戰寵" unit={(c.activePet ?? state.battle?.pet)!} testid="pet-status-row" />
                       )}
                     </div>
-                    <CharacterStats character={c} devMode={devMode} />
+                    <CharacterStats character={c} rows={statRows} devMode={devMode} />
                   </div>
                 ) : (
                   <div className="muted">{running ? '等待快照…' : '（沒有角色資料；請先開啟 fairyland 遊戲分頁）'}</div>
@@ -1231,12 +1339,6 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                   </div>
                 )}
               </section>
-            </Tabs.Content>
-            <Tabs.Content value="skills" forceMount className="workbench-pane">
-              <SkillPanel skills={state.staticData?.skills ?? []} workSkills={c?.workSkills}
-                points={snap?.gatherPoints.points} characterName={c?.name ?? viewedId} devMode={devMode} />
-            </Tabs.Content>
-            <Tabs.Content value="inventory" forceMount className="workbench-pane">
               <ItemMoveRoot onCommand={(command, label) => handleAction(cmdAction(command, label))}>
                 <div className="workbench-inventory">
                   <section data-testid="inventory-panel">
@@ -1326,23 +1428,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                 }}
               />
             </Tabs.Content>
-            <Tabs.Content value="path" forceMount className="workbench-pane">
-              <WinePathPanel client={wineClient} active={workbenchTab === 'path'} map={pathMapFromSnapshot(snap)} />
-            </Tabs.Content>
-            <Tabs.Content value="gather" forceMount className="workbench-pane">
-              <WineGatherPanel
-                client={wineClient}
-                active={workbenchTab === 'gather'}
-                runner={gatherRunner}
-                strategy={state.characterId && aux.charStrategies?.[state.characterId]
-                  ? { inventoryPolicy: aux.charStrategies[state.characterId]!.inventoryPolicy, bagFullPolicy: aux.charStrategies[state.characterId]!.bagFullPolicy }
-                  : null}
-                current={snap && snap.mapId && Number.isFinite(snap.character?.x) && Number.isFinite(snap.character?.y)
-                  ? { mapId: snap.mapId, x: snap.character.x, y: snap.character.y } : null}
-              />
-            </Tabs.Content>
-          </Tabs.Root>
-
+            <Tabs.Content value="quests" forceMount className="workbench-pane">
           <section data-testid="work-queue">
             <h2>{devMode ? '工作佇列（FX11 / DV8）' : '工作佇列'}</h2>
             <div
@@ -1562,6 +1648,47 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               </>
             )}
           </section>
+
+          <DispatchPanel
+            members={state.members}
+            viewedId={activeMemberId ?? null}
+            records={aux.dispatches ?? []}
+            recaps={aux.dispatchRecaps ?? []}
+            lanes={aux.lanes ?? []}
+            gatherPoints={snap?.gatherPoints?.points}
+            regions={state.staticData?.regions}
+            running={running}
+            error={dispatchErr}
+            onAssign={(characterId, spec, name) => {
+              const err = perform({
+                kind: 'DISPATCH_ASSIGN',
+                characterId,
+                spec,
+                label: `派工 ${name}：${spec.kind === 'GATHER' ? `採集 ${spec.gather?.targetName ?? ''}` : spec.kind === 'QUEST_CHAIN' ? '任務鏈' : spec.kind === 'NOVICE_LOOP' ? '新手循環' : '待機'}`,
+              });
+              setDispatchErr(err ?? '');
+            }}
+            onView={(characterId, name) => {
+              perform({ kind: 'COMMAND', command: { type: 'SWITCH_VIEW_CHARACTER', characterId }, targetCharacterId: characterId, label: `切換觀看 ${name}` });
+            }}
+            onStop={(characterId, name) => {
+              perform({ kind: 'DISPATCH_STOP', characterId, label: `停止派工 ${name}` });
+              setDispatchErr('');
+            }}
+          />
+
+              <WineGatherPanel
+                client={wineClient}
+                active={workbenchTab === 'quests'}
+                runner={gatherRunner}
+                strategy={state.characterId && aux.charStrategies?.[state.characterId]
+                  ? { inventoryPolicy: aux.charStrategies[state.characterId]!.inventoryPolicy, bagFullPolicy: aux.charStrategies[state.characterId]!.bagFullPolicy }
+                  : null}
+                current={snap && snap.mapId && Number.isFinite(snap.character?.x) && Number.isFinite(snap.character?.y)
+                  ? { mapId: snap.mapId, x: snap.character.x, y: snap.character.y } : null}
+              />
+            </Tabs.Content>
+          </Tabs.Root>
 
           <section data-testid="activity">
             {(state.battle || state.battleResult) && (
@@ -1812,35 +1939,19 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
           </div>
           <div className="page page-overview" data-testid="page-overview" hidden={page !== 'overview'}>
             <h2 className="page-title">{PAGE_TITLES.overview}</h2>
-          <DispatchPanel
-            members={state.members}
-            viewedId={activeMemberId ?? null}
-            records={aux.dispatches ?? []}
-            recaps={aux.dispatchRecaps ?? []}
-            lanes={aux.lanes ?? []}
-            gatherPoints={snap?.gatherPoints?.points}
-            regions={state.staticData?.regions}
-            running={running}
-            error={dispatchErr}
-            onAssign={(characterId, spec, name) => {
-              const err = perform({
-                kind: 'DISPATCH_ASSIGN',
-                characterId,
-                spec,
-                label: `派工 ${name}：${spec.kind === 'GATHER' ? `採集 ${spec.gather?.targetName ?? ''}` : spec.kind === 'QUEST_CHAIN' ? '任務鏈' : spec.kind === 'NOVICE_LOOP' ? '新手循環' : '待機'}`,
-              });
-              setDispatchErr(err ?? '');
-            }}
-            onView={(characterId, name) => {
-              perform({ kind: 'COMMAND', command: { type: 'SWITCH_VIEW_CHARACTER', characterId }, targetCharacterId: characterId, label: `切換觀看 ${name}` });
-            }}
-            onStop={(characterId, name) => {
-              perform({ kind: 'DISPATCH_STOP', characterId, label: `停止派工 ${name}` });
-              setDispatchErr('');
-            }}
-          />
+            <FamilyOverview entries={overviewEntries} />
+            <section data-testid="offline-recap">
+              <h2>離線回顧</h2>
+              {page === 'overview' && recapCard}
+              {(aux.dispatchRecaps ?? []).map(r => <div key={r.characterId} data-testid="offline-recap-line">{r.line}</div>)}
+              {!aux.welcomeRecap && !aux.dispatchRecaps?.length && <div className="muted">目前沒有離線紀錄</div>}
+            </section>
           </div>
           <div className="page page-map" data-testid="page-map" hidden={page !== 'map'}>
+          <div className="map-head">
+            <h2 className="page-title">{PAGE_TITLES.map}</h2>
+            <button type="button" className="item" data-testid="tab-wine-path" onClick={showPath}>官方視窗尋路</button>
+          </div>
           <MultiGameViewport
             state={state}
             characterStates={aux.characterStates}
@@ -1928,6 +2039,10 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             )}
           </section>
 
+          <div ref={pathRef}>
+              <WinePathPanel client={wineClient} active={page === 'map'} map={pathMapFromSnapshot(snap)} />
+          </div>
+
           </div>
           <div className="page page-settings" data-testid="page-settings" hidden={page !== 'settings'}>
             <h2 className="page-title">{PAGE_TITLES.settings}</h2>
@@ -1996,74 +2111,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
         </main>
 
         <div className="col col-feed" data-testid="event-column">
-          <section>
-            <div className="log-header">
-              <h2>{devMode ? '事件日誌（時間／標籤／內容／commandId）' : '事件流'}</h2>
-              <div className="log-filters">
-                <select
-                  aria-label="標籤過濾"
-                  data-testid="log-filter-tag"
-                  value={tagFilter}
-                  onChange={e => setTagFilter(e.currentTarget.value as LogTag | 'ALL')}
-                >
-                  <option value="ALL">全部標籤</option>
-                  {LOG_TAGS.map(t => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="角色過濾"
-                  data-testid="log-filter-char"
-                  value={charFilter}
-                  onChange={e => setCharFilter(e.currentTarget.value)}
-                >
-                  <option value="ALL">全部角色</option>
-                  {charFilterOptions.map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div id="log" data-testid="log">
-              {collapsedLogs.map(e => (
-                <div key={e.id} className={e.level}>
-                  {`${fmtTime(e.at)} `}
-                  <span className={`tag ${TAG_CLASS[e.tag]}`}>{e.tag}</span>
-                  {` ${e.displayText}`}
-                  {e.count > 1 && (
-                    <span className="log-repeat" data-testid="log-repeat">
-                      {` ×${e.count}`}
-                    </span>
-                  )}
-                  {devMode && e.commandId && <span className="cid">{` [${e.commandId}]`}</span>}
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="cmd-section">
-            <h2>文字輸入</h2>
-            <form onSubmit={handleSubmit}>
-              <input
-                type="text"
-                placeholder="例如：前往 村長、採集 青銅礦 2、小石 採集 青銅礦 2"
-                data-testid="cmd-input"
-                autoComplete="off"
-                value={inputValue}
-                onChange={e => setInputValue(e.currentTarget.value)}
-              />
-              <button className="item" type="submit">
-                送出
-              </button>
-            </form>
-            <div className="err" data-testid="input-error">
-              {inputErr}
-            </div>
-            <div className="muted">{INPUT_HELP}</div>
-          </section>
+          {!drawerOpen && feed}
         </div>
       </div>
     </div>
