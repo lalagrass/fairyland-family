@@ -1,3 +1,5 @@
+import '@radix-ui/themes/styles.css';
+import './style.css';
 import { FamilyController } from './controller';
 import { BroadcastTransport } from './transport/broadcast';
 import type { Transport } from './transport/types';

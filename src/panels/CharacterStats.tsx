@@ -14,7 +14,7 @@ const columns = [
   helper.accessor('value', { header: '內容' }),
 ];
 
-function rowsFor(c: SnapshotCharacter): StatRow[] {
+function rowsFor(c: SnapshotCharacter, devMode: boolean): StatRow[] {
   const job = c.ruleset === 'revamp' || (!c.className && c.weaponFamily)
     ? `武器 ${c.weaponFamily ?? '—'} Lv.${c.familyLevel ?? 1}｜連擊 Lv.${c.comboLevel ?? 1}`
     : (c.className ?? '—');
@@ -23,16 +23,19 @@ function rowsFor(c: SnapshotCharacter): StatRow[] {
     { label: 'HP', value: `${c.hp ?? '—'}/${c.maxHp ?? '—'}` },
     { label: 'MP', value: `${c.mp ?? '—'}/${c.maxMp ?? '—'}` },
     { label: '職業', value: job },
-    { label: '屬性', value: '快照沒有這欄' },
-    { label: '經驗', value: '快照沒有這欄' },
-    { label: '裝備', value: '快照沒有裝備欄' },
+    // 快照沒有的欄位只在開發者模式列出。
+    ...(devMode ? [
+      { label: '屬性', value: '快照沒有這欄' },
+      { label: '經驗', value: '快照沒有這欄' },
+      { label: '裝備', value: '快照沒有裝備欄' },
+    ] : []),
   ];
 }
 
 /** 只顯示宿主快照已有的欄位。沒有的欄位不補數字。 */
-export function CharacterStats(props: { character: SnapshotCharacter }) {
+export function CharacterStats(props: { character: SnapshotCharacter; devMode?: boolean }) {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const data = rowsFor(props.character);
+  const data = rowsFor(props.character, props.devMode ?? false);
   const table = useLegacyTable({
     data,
     // v9 欄位值型別是反變的，字串欄位陣列不能直接當成 unknown。

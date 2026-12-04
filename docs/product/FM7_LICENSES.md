@@ -33,3 +33,11 @@
 - `@iconify/react` 與 game-icons.net：圖示本體是 CC BY 3.0，不在允許的授權裡。標題旁的小圖是這個 repo 自己畫的 SVG，出處在 `art/FM7_ICONS.md`。
 - Playwright：不寫進 `package.json`。`npm ci` 不該為了截圖去下載瀏覽器。截圖用 `scripts/fm7_panel_shots.mjs`，執行時才動態載入。
 - RPGUI（zlib）、NES.css（MIT）、A Dark Room（MPL-2.0）、Melvor Idle、Kittens Game：只看過介面做法，沒有複製程式碼。MPL 不複製。
+
+## F27 介面重整加入（核對日期：2026-12-04）
+
+| 套件 | 版本 | 授權 | 用途 |
+| --- | --- | --- | --- |
+| `@radix-ui/themes` | 3.3.0（固定版本） | MIT | 主題 token、名冊標籤與篩選、頂端提示 |
+
+跟著進來的新套件：`@radix-ui/colors` 3.0.0、`radix-ui` 1.8.1 與它帶的 `@radix-ui/*` 元件、`classnames` 2.5.1，讀各自 `package.json` 的 `license` 欄都是 MIT。版面只參考 Alas、MAA、OpenKore、Evennia 的做法，沒有複製程式碼或圖。

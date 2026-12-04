@@ -1,0 +1,57 @@
+import { Window } from 'happy-dom';
+import ex from '../src/protocol/examples.json';
+import type { SnapshotMessage } from '../src/protocol';
+import { applyMessage, initialState } from '../src/state';
+import { isProblemStop, memberStatus } from '../src/shell/attention';
+import { assert, done, suite } from './helpers';
+
+const win = new Window({ url: 'http://localhost/family/' });
+Object.assign(globalThis, { window: win, document: win.document, localStorage: win.localStorage,
+  HTMLElement: win.HTMLElement, HTMLInputElement: win.HTMLInputElement, Element: win.Element, Node: win.Node,
+  getComputedStyle: win.getComputedStyle.bind(win), requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  cancelAnimationFrame: win.cancelAnimationFrame.bind(win) });
+const { mountUi } = await import('../src/ui');
+const { flushSync } = await import('react-dom');
+
+suite('F27 名冊狀態歸類');
+assert(!isProblemStop('USER_STOPPED') && !isProblemStop('DONE_TARGET') && isProblemStop('BAG_FULL'), '玩家停止與達標不算問題');
+assert(memberStatus({ inBattle: false, workLabel: '工作甲' }).status === 'training', '有工作算練功中');
+assert(memberStatus({ inBattle: false, workLabel: null }).status === 'idle', '沒事算閒置');
+
+suite('F27 外框、合併名冊與需要處理');
+const msg = structuredClone(ex.snapshot) as unknown as SnapshotMessage;
+const base = applyMessage(initialState(), msg, 1);
+const me = msg.snapshot.character;
+const member = { ...me, characterId: base.characterId!, name: '甲', region: null, mapId: 'm', mapName: '測試地圖',
+  inventory: [], workSkills: {}, activeWork: null, inventoryCount: 0, inventoryCap: 10, satiety: 90 };
+const state = { ...base, members: [member] };
+const mount = win.document.createElement('div');
+win.document.body.appendChild(mount);
+const ui = mountUi(mount as unknown as HTMLElement, 'TEST', () => null, () => null);
+const aux = { nav: { phase: 'IDLE' as const, goal: null, route: [], text: '', skipped: [] }, strategy: 'MANUAL' as const, known: [], coordinatorMode: 'IDLE' as const };
+ui.render(state, 'RUNNING', aux);
+const q = (sel: string) => mount.querySelector(sel) as unknown as HTMLElement | null;
+const id = (key: string) => q(`[data-testid="${key}"]`);
+const text = () => mount.textContent ?? '';
+
+for (const key of ['nav-rail', 'roster', 'event-column', 'cmd-input', 'work-queue', 'quest-panel', 'nav-panel', 'scene', 'f10-system', 'tab-wine', 'tab-wine-path', 'tab-wine-gather']) {
+  assert(id(key) !== null, `功能仍在畫面上：${key}`);
+}
+assert(['header-wine-btn', 'header-wine-path-btn', 'header-wine-gather-btn'].every(k => id(k) === null), '頂部重複按鈕已拿掉');
+assert(q('[data-source="game"]') !== null && q('[data-source="official"]') !== null, '名冊同時有遊戲與官方來源');
+assert(id('attention-bar') === null && id('compare-panel') === null, '沒事時不顯示需要處理；一般模式沒有狀態對照');
+assert(!/FX11|DV8|協調器|快照沒有|Wine|loopback/.test(text()), '一般模式沒有開發代號與 Wine／loopback 字眼');
+
+flushSync(() => id('nav-map')!.click());
+assert(!id('page-map')!.hidden && id('page-character')!.hidden, '左側導覽切換頁面');
+
+const queue = { phase: 'IDLE' as const, jobs: [], activeJobIndex: 0, stopReason: 'BAG_FULL' as const, text: '工作佇列停止' };
+ui.render(state, 'RUNNING', { ...aux, queue });
+assert(id('roster-status')?.textContent === '需要處理' && id('attention-item') !== null, '異常停止列入需要處理');
+flushSync(() => id('attention-item')!.click());
+assert(!id('page-character')!.hidden, '點提示跳到角色頁');
+
+ui.render(state, 'RUNNING', { ...aux, devMode: true });
+assert(/FX11 \/ DV8/.test(text()) && text().includes('協調器') && id('compare-panel') !== null, '開發者模式保留診斷內容');
+ui.unmount();
+done();
