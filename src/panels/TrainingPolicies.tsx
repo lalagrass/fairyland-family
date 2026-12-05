@@ -3,6 +3,8 @@ import { isAllySkill, skillKey } from '../battler';
 import { DEFAULT_BATTLE_POLICY, type BattlePolicy, type MonsterRule, type MonsterRuleAction } from '../automation/battlePolicy';
 import { DEFAULT_INVENTORY_POLICY, DEFAULT_SKILL_POLICY, type InventoryPolicy, type SkillPolicy } from '../automation/strategyStore';
 
+export const MONSTER_ACTION_LABELS: Record<MonsterRuleAction, string> = { DEFEND: '防禦', FLEE: '逃跑', STOP: '停機並通知' };
+
 function Threshold({ testId, value, change }: { testId: string; value: number; change: (v: number) => void }) {
   return <input type="number" min={0} max={100} value={value} data-testid={testId}
     onChange={e => change(Math.max(0, Math.min(100, Math.round(Number(e.currentTarget.value) || 0))))} />;
@@ -126,7 +128,7 @@ export function BattleModeSettings({ part, skills, items, policy = DEFAULT_BATTL
       <label>敵人至少<NumberField testId={`f24-rule-min-${i}`} max={99} value={r.minEnemies} change={v => setRule(i, { minEnemies: v })} /></label>
       <label>動作<select data-testid={`f24-rule-action-${i}`} value={r.action}
         onChange={e => setRule(i, { action: e.target.value as MonsterRuleAction })}>
-        <option value="DEFEND">防禦</option><option value="FLEE">逃跑</option><option value="STOP">停機並通知</option>
+        {Object.entries(MONSTER_ACTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
       <button type="button" data-testid={`f24-rule-remove-${i}`} onClick={() => save({ ...policy, rules: rules.filter((_, x) => x !== i) })}>移除</button>
     </div>)}

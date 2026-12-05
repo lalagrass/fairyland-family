@@ -5,6 +5,7 @@ import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './r
 import type { WineMemscanStatus } from './memscan';
 import type { WineAcceptanceStatus } from './acceptance';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
+import { UPKEEP_STEP_LABELS, pickCombatConfig, stripUnsupportedCombat, type WineCombatConfig } from './combatSettings';
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
 
 export type { WalkToCommand, WineNavStatus, WineQuickKey };
@@ -13,7 +14,7 @@ export type WineHotkey = WineQuickKey;
 export type WinePreferredAction = 'skill' | 'attack';
 export type BridgeConnState = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED';
 
-export interface WineBgConfig extends WineMaintenanceConfig {
+export interface WineBgConfig extends WineMaintenanceConfig, WineCombatConfig {
   patrolA: [number, number];
   patrolB: [number, number];
   hotkey: WineHotkey;
@@ -163,6 +164,14 @@ export interface WineBridgeStatus {
   acceptance?: WineAcceptanceStatus | null;
   /** F25：維護／召怪狀態（選填；沒跑過是 null，舊橋接沒有）。用 `parseMaintenanceStatus` 讀。 */
   maintenance?: unknown;
+  /** F26：橋接支援的戰鬥模式（舊橋接沒有）。 */
+  battleModes?: unknown;
+  /** F26：戰鬥模式執行狀態（沒跑過是 null）。 */
+  battleMode?: unknown;
+  /** F26：寵物指令狀態。 */
+  pet?: unknown;
+  /** F26：擷取遙測；抓寵狀態在子鍵 `petCapture`。 */
+  capture?: unknown;
 }
 
 /** WI2：`/status.state`（選填）。 */
@@ -288,6 +297,20 @@ export const DEFAULT_WINE_CONFIG: WineBgConfig = {
   wid: null,
 };
 
+/** F26：四方向巡走只是 A／B 點的快捷填法，由預設巡邏點的中心與半長推出。 */
+export const PATROL_PRESETS: ReadonlyArray<{ id: string; label: string; a: [number, number]; b: [number, number] }> = (() => {
+  const { patrolA, patrolB } = DEFAULT_WINE_CONFIG;
+  const x = (patrolA[0] + patrolB[0]) / 2;
+  const y = (patrolA[1] + patrolB[1]) / 2;
+  const d = (patrolB[0] - patrolA[0]) / 2;
+  return [
+    { id: 'ne-sw', label: '↗↙', a: [x + d, y - d], b: [x - d, y + d] },
+    { id: 'nw-se', label: '↖↘', a: [x - d, y - d], b: [x + d, y + d] },
+    { id: 'horizontal', label: '←→', a: [x - d, y], b: [x + d, y] },
+    { id: 'vertical', label: '↑↓', a: [x, y - d], b: [x, y + d] },
+  ];
+})();
+
 const MAX_CLIENT_EVENTS = 120;
 
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
@@ -395,7 +418,7 @@ function sanitizeConfig(raw: Partial<WineBgConfig> | null | undefined): WineBgCo
     base.maxRoundTrips = raw.maxRoundTrips === null ? null : Math.round(raw.maxRoundTrips);
   }
   if (typeof raw.windowTitle === 'string') base.windowTitle = raw.windowTitle;
-  Object.assign(base, pickMaintenanceConfig(raw));
+  Object.assign(base, pickMaintenanceConfig(raw), pickCombatConfig(raw));
   // CGWindow identifiers can be reassigned after the game restarts. Restore selection by title.
   return base;
 }
@@ -524,6 +547,19 @@ export const WINE_STOP_REASON_LABELS: Record<string, string> = {
   potion_dry_mp: '補魔藥用完（補魔連續無效）停機',
   maintenance_timeout: '戰前維護等太久，血魔仍未回到安全線',
   defeated: '角色倒地停機',
+  rebeast_failed: '重新獸化／重召沒有成功',
+  pet_heal_failed: '寵物回春連續無效',
+  transfer_failed: '轉換補血連續無效',
+  detox_failed: '解毒連續無效',
+  food_failed: '吃食物連續無效',
+  pray_failed: '祈禱連續無效',
+  pray_timeout: '祈禱超過時間上限',
+  capture_not_configured: '抓寵設定不完整',
+  capture_target_unknown: '抓寵目標無法辨識',
+  capture_max_attempts: '已達封印石次數上限',
+  capture_seal_not_accepted: '封印石鍵沒有生效',
+  capture_weaken_not_accepted: '削血鍵沒有生效',
+  capture_no_flee: '找不到逃跑鈕',
 };
 
 export function formatWineStopReason(reason: string | null | undefined): string {
@@ -549,6 +585,17 @@ export function formatWineEventLine(ev: WineBridgeEvent): string {
     if (kind === 'food' || kind === 'rest' || kind === 'summon') {
       const label = kind === 'food' ? '食物' : kind === 'rest' ? '休息／祈禱' : '召怪';
       return `${ts} ${label}：熱鍵 ${String(ev.action.hotkey ?? '')}`;
+    }
+    if (kind === 'confirm') {
+      const labels: Record<string, string> = { defend: '防禦', flee: '逃跑', buff: '強化', train: '練技', seal: '丟封印石', weaken: '削血' };
+      const name = labels[String(ev.action.action)];
+      if (name) return `${ts} 戰鬥${name}${ev.action.hotkey ? `：熱鍵 ${String(ev.action.hotkey)}` : ''}`;
+    }
+    if (kind === 'pet_command') {
+      return `${ts} 寵物指令：${ev.action.action === 'defend' ? '防禦' : '攻擊'}`;
+    }
+    if (kind in UPKEEP_STEP_LABELS) {
+      return `${ts} ${UPKEEP_STEP_LABELS[kind]}：熱鍵 ${String(ev.action.hotkey ?? '')}`;
     }
     if (kind === 'click') {
       return `${ts} 點擊戰鬥目標 (${String(ev.action.x ?? '?')}, ${String(ev.action.y ?? '?')})`;
@@ -892,7 +939,7 @@ export class WineBridgeClient {
 
   private wirePatch(patch: Partial<WineBgConfig>): Record<string, unknown> {
     const status = this.snapshot.status;
-    return stripUnsupported(adaptQuickKeys(withoutInputDelivery(patch), status), status?.config);
+    return stripUnsupportedCombat(stripUnsupported(adaptQuickKeys(withoutInputDelivery(patch), status), status?.config), status);
   }
 
   async updateConfig(patch: Partial<WineBgConfig>): Promise<WineBridgeStatus> {
