@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ 49caebf24d2727cb3bb2f0cd58f7c1b90a5cfc19
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ 041736c717f23ebed9b01c4bd75f8477facc127b
 /**
  * FX1：協定的執行期檢核（手寫型別守衛，不依賴任何套件）。
  * 宿主與外掛都用同一份：收到的訊息先過守衛，通過才當成型別化資料使用。
@@ -200,6 +200,11 @@ const isWorkRecipe = (r: unknown): boolean =>
   isRec(r) && isNum(r.recipeId) && isNum(r.resultItemId) && isStr(r.name) && isNum(r.skillId) && isNum(r.reqLevel)
   && isArr(r.ingredients) && isArr(r.unresolvedIngredients);
 
+function isBodyStateOrUndef(b: unknown): boolean {
+  return b === undefined || (isRec(b) && (b.status === 'AVAILABLE' || b.status === 'UNAVAILABLE' || b.status === 'RECONSTRUCTED_DEMO')
+    && optStr(b.reason) && numOrNull(b.value) && strOrNull(b.name));
+}
+
 /** 場景快照內容。只檢核外掛會用到的結構，不做資料語意檢查。 */
 export function isSceneSnapshot(x: unknown): x is SceneSnapshot {
   if (!isRec(x) || x.schema !== 'scene-snapshot' || !isNonEmptyStr(x.mapId) || !strOrNull(x.mapName) || !isRegionRefOrNull(x.region)) return false;
@@ -208,7 +213,7 @@ export function isSceneSnapshot(x: unknown): x is SceneSnapshot {
     || !numOrNull(c.mp) || !numOrNull(c.maxMp) || !isNum(c.gold) || !isNum(c.x) || !isNum(c.y) || !isNum(c.dir) || !isBool(c.inBattle)
     || !optStr(c.modelId) || !optStr(c.weaponModel) || !isRampTintOrUndef(c.tint)
     || !isVisualActionOrUndef(c.action) || !isMovePathOrNullOrUndef(c.movePath)
-    || !optNum(c.satiety) || !optNum(c.maxSatiety) || !optNum(c.inventoryCount) || !optNum(c.inventoryCap)
+    || !optNum(c.satiety) || !optNum(c.maxSatiety) || !isBodyStateOrUndef(c.bodyState) || !optNum(c.inventoryCount) || !optNum(c.inventoryCap)
     || (c.workSkills !== undefined && !isRec(c.workSkills))
     || (c.activeWork !== undefined && c.activeWork !== null && !isActiveWork(c.activeWork))
     || (c.ruleset !== undefined && c.ruleset !== 'classic' && c.ruleset !== 'revamp')
@@ -245,7 +250,7 @@ export function isSceneSnapshot(x: unknown): x is SceneSnapshot {
       && isNonEmptyStr(m.mapId) && strOrNull(m.mapName) && isRegionRefOrNull(m.region) && isNum(m.x) && isNum(m.y)
       && optNum(m.dir) && optStr(m.modelId) && optStr(m.weaponModel) && isRampTintOrUndef(m.tint)
       && isVisualActionOrUndef(m.action) && isMovePathOrNullOrUndef(m.movePath)
-      && isNum(m.gold) && isNum(m.satiety) && isNum(m.inventoryCount) && isNum(m.inventoryCap)
+      && isNum(m.gold) && isNum(m.satiety) && isBodyStateOrUndef(m.bodyState) && isNum(m.inventoryCount) && isNum(m.inventoryCap)
       && isBool(m.inBattle) && isArr(m.inventory) && m.inventory.every(isItem) && isRec(m.workSkills)
       && (m.activeWork === undefined || m.activeWork === null || isActiveWork(m.activeWork));
     if (!isRec(f) || !isNonEmptyStr(f.activeCharacterId) || !isNum(f.maxSlots)

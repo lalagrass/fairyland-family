@@ -45,7 +45,7 @@ suite('events and snapshots update the mirror');
   const logLen = s.log.length;
   s = applyMessage(s, { not: 'a message' }, 80);
   assert(s.log.length === logLen, 'garbage messages are ignored');
-  s = applyMessage(s, { ...B, v: 9, ts: 0, kind: 'event', seq: 1, event: { type: 'GAME_STARTED', sessionId: 'x' } }, 90);
+  s = applyMessage(s, { ...B, v: 8, ts: 0, kind: 'event', seq: 1, event: { type: 'GAME_STARTED', sessionId: 'x' } }, 90);
   assert(s.log[s.log.length - 1].level === 'warn', 'incompatible version is logged as a warning');
 }
 
