@@ -33,7 +33,7 @@ export const MAINTENANCE_DEFAULTS: Required<WineMaintenanceConfig> = {
   restKey: null,
   restIntervalMs: 0,
   restHoldMs: 10_000,
-  potionDryLimit: 0,
+  potionDryLimit: 3,
   potionVerifyMs: 2000,
   encounterTrigger: 'patrol',
   summonKey: null,

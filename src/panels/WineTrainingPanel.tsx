@@ -780,25 +780,17 @@ export function WineTrainingPanel({
             <h4 className="train-scope">官方視窗</h4>
             <div className="wine-form-grid">
               <label>
-                戰中補血 (%)
+                血量低於 (%) 就補
                 <input
                   type="number"
                   min={0}
                   max={100}
                   data-testid="wine-heal-pct"
                   value={draft.healAtPct}
-                  onChange={e => patchDraft({ healAtPct: clampInt(e.currentTarget.value, draft.healAtPct, 0, 100) })}
-                />
-              </label>
-              <label>
-                戰後待機補血 (%)
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  data-testid="wine-map-heal-hp"
-                  value={draft.mapHealHpPct ?? 0}
-                  onChange={e => patchDraft({ mapHealHpPct: clampInt(e.currentTarget.value, draft.mapHealHpPct ?? 0, 0, 100) })}
+                  onChange={e => {
+                    const v = clampInt(e.currentTarget.value, draft.healAtPct, 0, 100);
+                    patchDraft({ healAtPct: v, mapHealHpPct: v });
+                  }}
                 />
               </label>
               <label>
@@ -814,7 +806,7 @@ export function WineTrainingPanel({
                 </select>
               </label>
               <label>
-                戰後待機補魔 (%)
+                魔力低於 (%) 就補
                 <input
                   type="number"
                   min={0}
@@ -870,28 +862,9 @@ export function WineTrainingPanel({
           <div className="train-step-pane" data-testid="train-step-stop" hidden={step !== 'stop'}>
             <h4 className="train-scope">官方視窗</h4>
             <div className="wine-form-grid">
-              <label>
-                低血停機 (%)
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  data-testid="wine-stop-hp"
-                  value={draft.stopHpPct}
-                  onChange={e => patchDraft({ stopHpPct: clampInt(e.currentTarget.value, draft.stopHpPct, 0, 99) })}
-                />
-              </label>
-              <label>
-                低魔停機 (%)
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  data-testid="wine-stop-mp"
-                  value={draft.stopMpPct}
-                  onChange={e => patchDraft({ stopMpPct: clampInt(e.currentTarget.value, draft.stopMpPct, 0, 99) })}
-                />
-              </label>
+              <p className="muted" data-testid="wine-stop-note">
+                0 代表關閉。血量與魔力低於「補血」那條線就會補（戰鬥中與戰後相同）；補不起來才停機：補血或補魔連續無效達上限（預設 3 次，可在補給設定調整）、角色死亡，或血量掉到 5% 以下的緊急停機。
+              </p>
               <label>
                 時間上限 (分)
                 <input

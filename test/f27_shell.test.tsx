@@ -61,7 +61,7 @@ assert(inside('train-card-slot', 'wine-start-btn') && inside('train-card-slot', 
 for (const key of ['wine-bridge-url', 'wine-connect-btn', 'wine-copy-diag', 'wine-input-mode', 'wine-memscan', 'wine-acceptance', 'wine-input-selftest']) {
   assert(inside('page-settings', key) && !inside('page-character', key), `診斷在設定與診斷頁：${key}`);
 }
-for (const [step, key] of [['patrol', 'wine-patrol-ax'], ['battle', 'f10-skill-policy'], ['battle', 'f24-battle-modes'], ['heal', 'wine-heal-pct'], ['heal', 'f10-inventory-rules'], ['capture', 'f24-targets'], ['stop', 'wine-stop-hp'], ['stop', 'char-strategy-panel']]) {
+for (const [step, key] of [['patrol', 'wine-patrol-ax'], ['battle', 'f10-skill-policy'], ['battle', 'f24-battle-modes'], ['heal', 'wine-heal-pct'], ['heal', 'f10-inventory-rules'], ['capture', 'f24-targets'], ['stop', 'wine-stop-note'], ['stop', 'char-strategy-panel']]) {
   assert(inside(`train-step-${step}`, key), `步驟 ${step} 有 ${key}`);
 }
 assert(!id('train-step-patrol')!.hidden && id('train-step-stop')!.hidden, '預設只顯示第一步');
