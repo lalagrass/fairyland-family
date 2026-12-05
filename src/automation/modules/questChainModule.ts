@@ -13,6 +13,7 @@ import {
   nextStuck,
   planUnmetObjective,
   progressSignature,
+  needsTraining,
   selectNextQuest,
   sellableItems,
   pickDepositItem,
@@ -25,6 +26,7 @@ import {
   type QuestChainConfig,
   type StuckState,
 } from '../questPlan';
+import { areaCenter, stepWaitingUntil, waitText } from '../questStep';
 import {
   chainStopForQueue,
   isResumable,
@@ -180,6 +182,10 @@ export class QuestChainModule implements BehaviorModule {
   private consecutiveSkipped = 0;
   private loopStartedAt: number | null = null;
   private loopLogged = false;
+  /** F29：因接取條件或等遊戲時間才進循環；條件一解開就回去做任務。 */
+  private loopWaiting = false;
+  /** F29：等級或名聲擋住時，循環改打怪，不改使用者的設定。 */
+  private loopTraining = false;
   private sealWarned = false;
   /** F7：目前這趟跨區的目標區域與已重來次數；途中戰鬥中的提示只寫一次。 */
   private travel: { regionId: string; attempts: number; battleLogged: boolean } | null = null;
@@ -274,6 +280,13 @@ export class QuestChainModule implements BehaviorModule {
       this.openingCaptured = true;
     }
     if (msg.kind === 'snapshot') this.remember(msg.snapshot);
+    if (isEventMessage(msg) && this.isActive()) {
+      if (msg.event.type === 'BATTLE_STARTED') this.rememberEncounterSpot();
+      // F29：練功等條件時，戰鬥後要一份新快照才看得到擋下原因解開。
+      if (msg.event.type === 'BATTLE_ENDED' && this.phase === 'LOOP' && this.loopWaiting) {
+        this.host.send({ type: 'REQUEST_SNAPSHOT' }, '確認任務接取條件');
+      }
+    }
     if (this.isActive()) this.tick();
   }
 
@@ -343,6 +356,8 @@ export class QuestChainModule implements BehaviorModule {
     this.consecutiveSkipped = 0;
     this.loopStartedAt = null;
     this.loopLogged = false;
+    this.loopWaiting = false;
+    this.loopTraining = false;
     this.sealWarned = false;
     this.travel = null;
     this.startedAt = this.host.now();
@@ -387,6 +402,8 @@ export class QuestChainModule implements BehaviorModule {
     this.unreachableHuntMaps.clear();
     this.skipped.clear();
     this.consecutiveSkipped = 0;
+    this.loopWaiting = false;
+    this.loopTraining = false;
     this.travel = null;
     const q = this.host.getQueue().getStatus();
     this.staleQueueStop = q.phase === 'STOPPED' ? q.stopReason : null;
@@ -697,6 +714,10 @@ export class QuestChainModule implements BehaviorModule {
         this.stuck = null;
       } else {
         const why = this.host.quest.getLastStopReason() ?? '';
+        if (this.host.quest.getLastStopCode() === 'INSUFFICIENT_GOLD') {
+          this.finish('INSUFFICIENT_GOLD', why);
+          return;
+        }
         if (why.includes('戰鬥落敗')) {
           // 結算視窗還在時保留 drivingId。清掉的話下一拍會重接，又立刻因落敗停住。
           if (st.battle || st.battleResult) {
@@ -724,7 +745,7 @@ export class QuestChainModule implements BehaviorModule {
         return;
       }
       pool = questsInRegion(pool, regionId);
-      const pick = selectNextQuest(pool.filter(q => !heldBy(q.questId)), level);
+      const pick = selectNextQuest(pool.filter(q => !heldBy(q.questId)), level, this.host.now());
       // 接任務與回報都要找這一區的 NPC：人不在這一區就先跨區到村莊，到了快照才看得到那裡的 NPC。
       // 進行中的目標（打怪、採集、走到某圖）交給單筆任務模組，目標地圖可能在區域外。
       if (travel.kind === 'TRAVEL' && pick.kind === 'QUEST' && pick.quest.status !== 'IN_PROGRESS') {
@@ -736,10 +757,10 @@ export class QuestChainModule implements BehaviorModule {
       }
       if (travel.kind === 'HERE') this.noteArrived(travel.region);
     }
-    const next = selectNextQuest(pool.filter(q => !heldBy(q.questId)), level);
+    const next = selectNextQuest(pool.filter(q => !heldBy(q.questId)), level, this.host.now());
     if (next.kind !== 'QUEST') {
       // F8：剩下能做的任務正由別的角色在做：等它做完，不改跑新手循環、也不算任務做完。
-      const waiting = selectNextQuest(pool, level);
+      const waiting = selectNextQuest(pool, level, this.host.now());
       const holder = waiting.kind === 'QUEST' ? heldBy(waiting.quest.questId) : null;
       if (waiting.kind === 'QUEST' && holder) {
         const text = `無人任務：等待【${holder}】做完【${waiting.quest.title}】`;
@@ -770,22 +791,83 @@ export class QuestChainModule implements BehaviorModule {
       if (this.drivingId !== next.quest.questId) {
         const err = this.host.quest.start(next.quest.questId);
         this.drivingId = next.quest.questId;
-        if (err) this.skipQuest(next.quest.questId, next.quest.title, err);
+        if (err && this.host.quest.getLastStopCode() === 'INSUFFICIENT_GOLD') {
+          this.finish('INSUFFICIENT_GOLD', `【${next.quest.title}】${err}`);
+        } else if (err) {
+          this.skipQuest(next.quest.questId, next.quest.title, err);
+        }
       }
       return;
     }
+    const waitingFor = next.kind === 'LEVEL_LOCKED' ? this.waitingReason(next.waiting, next.blocked) : null;
     if (!this.config.newbieLoop) {
+      if (next.kind === 'LEVEL_LOCKED' && next.waiting.length > 0) {
+        // 不跑循環也不能當成任務做完：原地等時間到。
+        if (this.host.quest.isActive()) this.host.quest.stop();
+        this.drivingId = null;
+        this.stuck = null;
+        const text = `無人任務：${waitingFor}`;
+        if (this.text !== text) {
+          this.text = text;
+          this.host.onChange();
+        }
+        return;
+      }
       const reason = next.kind === 'DONE'
         ? '宿主目錄裡的任務都完成了'
-        : `目前等級能做的任務已完成，還有 ${next.blocked.length} 個因等級或前置還沒開放`;
+        : `目前等級能做的任務已完成，還有 ${next.blocked.length} 個因等級或前置還沒開放${waitingFor ? `（${waitingFor}）` : ''}`;
       this.finish('QUESTS_DONE', reason);
       return;
     }
     this.enterLoop(next.kind === 'DONE' ? '任務目錄已完成' : '目前等級能做的任務已完成');
+    if (next.kind === 'LEVEL_LOCKED') {
+      this.loopWaiting = true;
+      this.loopTraining = needsTraining(next.blocked, level);
+      if (this.loopTraining) this.text = '新手循環：打怪練功';
+      if (waitingFor) this.host.log(waitingFor);
+    }
+  }
+
+  private waitingReason(waiting: readonly ChainQuest[], blocked: readonly ChainQuest[]): string | null {
+    const timed = waiting[0];
+    const until = timed ? stepWaitingUntil(timed.step, this.host.now()) : null;
+    if (timed && until !== null) return `【${timed.title}】${waitText(until, this.host.now())}`;
+    const first = blocked.find(q => q.blocked);
+    return first ? `【${first.title}】${first.blocked!.message}` : null;
+  }
+
+  private loopActivity(): ChainLoopActivity {
+    return this.loopTraining ? 'HUNT' : this.config.loopActivity;
+  }
+
+  /** F29：循環中條件解開（升級、名聲夠、時間到）就回任務目錄。 */
+  private leaveLoopIfQuestOpen(): boolean {
+    const st = this.host.state();
+    if (!this.loopWaiting || this.config.loopOnly || this.resupply || st.battle || st.battleResult || st.dialog || st.shop) return false;
+    const regionId = this.config.regionId;
+    let pool = ((st.snapshot?.quests ?? []) as ChainQuest[]).filter(q => !this.skipped.has(q.questId));
+    if (regionId) pool = questsInRegion(pool, regionId);
+    pool = pool.filter(q => !this.host.questHeldElsewhere?.(q.questId));
+    const next = selectNextQuest(pool, st.character?.level ?? 1, this.host.now());
+    if (next.kind !== 'QUEST') return false;
+    this.loopWaiting = false;
+    this.loopTraining = false;
+    this.loopLogged = false;
+    this.phase = 'QUESTS';
+    this.navKey = null;
+    this.forgetWalk();
+    if (this.host.navigator.isActive()) this.host.navigator.cancel();
+    const queue = this.host.getQueue();
+    if (queue.isActive()) queue.stop('USER_STOPPED', '任務條件已達成，回去做任務');
+    this.host.log(`任務【${next.quest.title}】可以做了，離開循環`);
+    this.stepQuests();
+    return true;
   }
 
   private enterLoop(why: string): void {
     this.phase = 'LOOP';
+    this.loopWaiting = false;
+    this.loopTraining = false;
     this.drivingId = null;
     if (this.host.quest.isActive()) this.host.quest.stop();
     this.loopStartedAt = this.host.now();
@@ -806,10 +888,11 @@ export class QuestChainModule implements BehaviorModule {
     const snap = st.snapshot;
     if (!snap || !st.character) return;
     if (st.battle) {
-      const hunting = this.config.loopActivity === 'HUNT' && !this.resupply;
+      const hunting = this.loopActivity() === 'HUNT' && !this.resupply;
       this.applyBattle(false, hunting);
       return;
     }
+    if (this.leaveLoopIfQuestOpen()) return;
     const now = this.host.now();
     if (
       this.lastHealCompletedAt !== null
@@ -861,17 +944,17 @@ export class QuestChainModule implements BehaviorModule {
         this.finish('REGION_UNKNOWN', `宿主的區域清單裡沒有設定的區域（${this.config.regionId}），請重新選擇區域`);
         return;
       }
-      const known = this.config.loopActivity === 'HUNT'
+      const known = this.loopActivity() === 'HUNT'
         ? this.loopHunts().length > 0 || this.loopGathers().some(p => p.x !== undefined)
-        : this.config.loopActivity === 'CRAFT';
+        : this.loopActivity() === 'CRAFT';
       if (travel.kind === 'TRAVEL' && !known) {
         this.travelToRegion(travel.region, `新手循環（${travel.region.name}）`);
         return;
       }
       if (travel.kind === 'HERE') this.noteArrived(travel.region);
     }
-    if (this.config.loopActivity === 'GATHER') this.stepGatherLoop();
-    else if (this.config.loopActivity === 'CRAFT') this.stepCraftLoop();
+    if (this.loopActivity() === 'GATHER') this.stepGatherLoop();
+    else if (this.loopActivity() === 'CRAFT') this.stepCraftLoop();
     else this.stepHuntLoop();
   }
 
@@ -1165,7 +1248,7 @@ export class QuestChainModule implements BehaviorModule {
       && Object.keys(st.inflight).length === 0;
     const signature = progressSignature(
       quest.questId,
-      quest.status,
+      quest.step ? `${quest.status}#${quest.step.index}` : quest.status,
       quest.objectives,
       snap.openingStage ?? null,
       snap.mapId,
@@ -1173,12 +1256,16 @@ export class QuestChainModule implements BehaviorModule {
     const next = nextStuck(this.stuck, signature, idle);
     this.stuck = next.state;
     if (next.stuck) {
-      const unmet = quest.objectives.filter(o => !o.met).map(o => o.description).join('、') || quest.status;
+      const unmet = quest.step?.description || quest.objectives.filter(o => !o.met).map(o => o.description).join('、') || quest.status;
       this.skipQuest(quest.questId, quest.title, `沒有進展（${unmet}）`);
     }
   }
 
   private applyBattleForQuest(quest: ChainQuest): void {
+    if (quest.step) {
+      this.applyBattle(false, quest.step.type === 'ENCOUNTER_IN_ZONE');
+      return;
+    }
     const unmet = quest.objectives.filter(o => !o.met);
     const first = unmet[0];
     if (!first || quest.status === 'AVAILABLE' || quest.status === 'READY') {
@@ -1393,6 +1480,7 @@ export class QuestChainModule implements BehaviorModule {
     const quests = this.host.state().snapshot?.quests ?? [];
     for (const q of quests) {
       if (q.status === 'COMPLETED') continue;
+      if (q.step?.itemName) names.add(q.step.itemName);
       for (const o of q.objectives) {
         if (o.itemName) names.add(o.itemName);
         for (const quoted of o.description.matchAll(/「([^」]+)」/g)) names.add(quoted[1]);
@@ -1423,6 +1511,13 @@ export class QuestChainModule implements BehaviorModule {
       }
     }
     for (const quest of snap.quests ?? []) {
+      const zone = quest.step?.type === 'ENCOUNTER_IN_ZONE' ? quest.step : null;
+      if (zone?.mapId && zone.area) {
+        const { x, y } = areaCenter(zone.area);
+        if (!this.hunts.some(h => h.mapId === zone.mapId && h.x === x && h.y === y)) {
+          this.hunts.push({ mapId: zone.mapId, mapName: null, x, y });
+        }
+      }
       for (const obj of quest.objectives) {
         for (const hint of obj.targetMaps ?? []) {
           if (hint.reason === 'GATHER_POINT') continue;
@@ -1435,6 +1530,14 @@ export class QuestChainModule implements BehaviorModule {
     for (const point of [...snap.gatherPoints.points, ...(snap.nearbyGatherPoints ?? [])]) {
       if (!this.gathers.some(g => g.id === point.id)) this.gathers.push(point);
     }
+  }
+
+  /** 遇過敵的位置也是練功點；宿主沒在任務上給遇敵提示的地圖靠它。 */
+  private rememberEncounterSpot(): void {
+    const st = this.host.state();
+    const mapId = st.location?.mapId ?? st.snapshot?.mapId;
+    if (!mapId || !st.character || this.hunts.some(h => h.mapId === mapId)) return;
+    this.hunts.push({ mapId, mapName: null, x: st.character.x, y: st.character.y });
   }
 
   /** 把開工之後才變成完成的任務補進摘要。已經記過的不重複。 */

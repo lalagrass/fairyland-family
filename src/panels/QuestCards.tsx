@@ -140,6 +140,7 @@ export function QuestCards(props: QuestCardsProps) {
                   {open ? '收起' : '詳情'}
                 </button>
               </div>
+              {card.note && <div className="quest-card-note muted" data-testid="quest-card-note">{card.note}</div>}
               <div className="quest-card-detail" data-testid="quest-card-detail" hidden={!open}>
                 <dl className="quest-card-fields">
                   <dt>目標</dt>

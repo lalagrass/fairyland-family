@@ -16,6 +16,7 @@ import { InventoryModule } from './automation/modules/inventoryModule';
 import { ExampleRestMonitorModule } from './automation/modules/exampleRestModule';
 import { QuestChainModule } from './automation/modules/questChainModule';
 import { QuestBehaviorModule } from './automation/modules/questModule';
+import { stepProgressLabel } from './automation/questStep';
 import { AutomationRegistry } from './automation/registry';
 import {
   CharacterStrategyStore,
@@ -362,7 +363,9 @@ export class FamilyController {
         active: lane.active(),
         questId,
         questTitle: q ? q.title || null : null,
-        progress: q && objs.length ? `${objs.filter(o => o.met).length}/${objs.length} 項目標` : null,
+        progress: q?.step
+          ? stepProgressLabel(q.step)
+          : q && objs.length ? `${objs.filter(o => o.met).length}/${objs.length} 項目標` : null,
         text: lane.chain.isActive() ? lane.chainStatus().text : lane.quest.getSummary(),
       });
     }
@@ -538,6 +541,12 @@ export class FamilyController {
 
   navStatus(): NavStatus { return this.navigator.getStatus(); }
   strategy(): BattleStrategy { return this.battler.getStrategy(); }
+  /** F29：視角角色與各派工通道裡停下或等待中的任務原因。 */
+  questProblems(): Array<{ questId: number; text: string }> {
+    return [this.questModule.getProblem(), ...[...this.lanes.values()].map(l => l.quest.getProblem())]
+      .filter((p): p is { questId: number; text: string } => p !== null);
+  }
+
   activeQuest(): number | null {
     const viewedLane = this.state.characterId ? this.lanes.get(this.state.characterId) : undefined;
     return viewedLane?.quest.getActiveQuestId() ?? this.questModule.getActiveQuestId();
