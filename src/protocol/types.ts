@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ 041736c717f23ebed9b01c4bd75f8477facc127b
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ f6ab414dd2f873b402f4bcea324b7377e92a3e3c
 /**
  * FX1：fairyland（純淨宿主）與 fairyland-family（智慧外掛）之間的外掛協定型別。
  *
@@ -27,7 +27,7 @@
  */
 
 /** 協定版本。欄位語意不相容地改變時才遞增。 */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 /** BroadcastChannel 名稱；遊戲與外掛兩個分頁必須同源才收得到。 */
 export const PLUGIN_CHANNEL_NAME = 'fairyland.plugin';
@@ -183,7 +183,8 @@ export const COMPLETION_OUTCOMES: readonly CompletionOutcome[] = ['DONE', 'INTER
 /**
  * 對話選項 id 約定（DIALOG_OPENED／DIALOG_UPDATED 的 options[].id，CHOOSE_DIALOG_OPTION 的 optionId）：
  *   `ACCEPT_QUEST:<id>`、`COMPLETE_QUEST:<id>`、`OPEN_SHOP`（商店）、`OPEN_FACILITY:<名稱>`（醫院／打鐵舖）、
- *   `ENABLE_DEMO_MODE`（忠實模式下啟用重建示範，等同對話框內的按鈕）、`CLOSE`（告辭離開）。
+ *   `ENABLE_DEMO_MODE`（忠實模式下啟用重建示範，等同對話框內的按鈕）、`CLOSE`（告辭離開）、
+ *   `QUEST_STEP:<id>`（v10：在目標 NPC 交付物品／付錢）、`QUEST_STEP:<id>:<序號>`（v10：任務對話選項，序號從 1 起算）。
  * 商店開啟後（SHOP_OPENED）可用的選項：`CLOSE_SHOP`。
  * 戰鬥結算視窗開著時（BATTLE_ENDED 之後的勝利／敗北視窗，`activity.battleResult` 非 null）可用的選項：
  *   `RETURN_TO_MAP`（勝利：返回地圖探索）、`DEFEAT_RESCUE`（敗北：送回醫院）。
@@ -579,8 +580,45 @@ export interface SnapshotQuestObjective {
   itemName?: string;
 }
 
-export const QUEST_PLACEHOLDER_FIELDS = ['minLevel', 'rewardExp', 'rewardCoins'] as const;
+export const QUEST_PLACEHOLDER_FIELDS = [
+  'minLevel', 'rewardExp', 'rewardCoins',
+  // v10：條件與步驟。數值找不到時省略該值（對應條件／步驟不設限），並在這裡標示。
+  'minReputation', 'workSkillLevel', 'stepCoins', 'stepWaitSeconds', 'stepZone', 'blockedMessage',
+] as const;
 export type SnapshotQuestPlaceholderField = (typeof QUEST_PLACEHOLDER_FIELDS)[number];
+
+/** v10：任務步驟的動作種類；步驟依序進行。 */
+export const QUEST_STEP_TYPES = [
+  'TALK_TO_NPC', 'DELIVER_ITEM', 'CHOOSE_OPTION', 'PAY_COINS', 'WAIT_GAME_TIME', 'ENCOUNTER_IN_ZONE', 'HAVE_ITEMS',
+] as const;
+export type QuestStepType = (typeof QUEST_STEP_TYPES)[number];
+
+/** v10：地圖上的矩形範圍（格子座標，含邊界），與原版遇敵區同一座標系。 */
+export interface QuestZoneArea { gx1: number; gy1: number; gx2: number; gy2: number }
+
+/** v10：進行中任務的目前步驟（下一步目標）。 */
+export interface SnapshotQuestStep {
+  /** 從 1 起算；`total` 是套用種族／性別分支後的步驟數。 */
+  index: number;
+  total: number;
+  type: QuestStepType;
+  description: string;
+  npcId?: string;
+  npcName?: string;
+  mapId?: string;
+  area?: QuestZoneArea;
+  itemId?: number;
+  itemName?: string;
+  count?: number;
+  coins?: number;
+  /** CHOOSE_OPTION：依序號排列的選項文字（序號從 1 起算）。 */
+  choices?: string[];
+  /** WAIT_GAME_TIME：可繼續的時間（epoch ms）。 */
+  readyAtMs?: number;
+}
+
+export const QUEST_BLOCK_REASONS = ['MIN_LEVEL', 'PREREQUISITE', 'MIN_REPUTATION', 'WORK_SKILL'] as const;
+export type QuestBlockReason = (typeof QUEST_BLOCK_REASONS)[number];
 
 export interface SnapshotQuestEntry {
   questId: number;
@@ -593,6 +631,10 @@ export interface SnapshotQuestEntry {
   objectives: SnapshotQuestObjective[];
   rewardExp: number;
   rewardCoins: number;
+  /** v10：IN_PROGRESS 且還有未做完的步驟時才帶。 */
+  step?: SnapshotQuestStep;
+  /** v10：AVAILABLE 但目前被接取條件擋住時才帶。 */
+  blocked?: { reason: QuestBlockReason; message: string };
   /** 僅列有來源註記的佔位欄位；0 不代表未知。 */
   placeholderFields?: SnapshotQuestPlaceholderField[];
   /** v7：接任務 NPC 所在區域（宿主區域清單）；不在任何區域裡就省略。 */
