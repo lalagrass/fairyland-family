@@ -2,7 +2,8 @@
  * F25：視窗練功的遇敵方式、戰前維護、藥水耗盡保護與回合節流設定（橋接 `/config` 與 `/status`）。
  * 這裡只有使用者輸入的熱鍵與通用門檻；預設值是橋接工具自己的操作參數，不是遊戲數值。
  */
-import type { WineBgConfig, WineQuickKey } from './wineBridgeClient';
+import { isQuickKey, type WineQuickKey } from './quickKeys';
+import type { WineBgConfig } from './wineBridgeClient';
 
 export type WineEncounterTrigger = 'patrol' | 'summon_hotkey';
 
@@ -68,7 +69,8 @@ export function pickMaintenanceConfig(raw: unknown): WineMaintenanceConfig {
   }
   for (const key of KEY_FIELDS) {
     const v = r[key];
-    if (v === null || (typeof v === 'string' && /^F[1-8]$/.test(v))) out[key] = v;
+    // 舊設定裡不在快捷列的鍵（F1–F4）當成未選。
+    if (v === null || typeof v === 'string') out[key] = isQuickKey(v) ? v : null;
   }
   if (typeof r.maintGate === 'boolean') out.maintGate = r.maintGate;
   if (r.encounterTrigger === 'patrol' || r.encounterTrigger === 'summon_hotkey') out.encounterTrigger = r.encounterTrigger;

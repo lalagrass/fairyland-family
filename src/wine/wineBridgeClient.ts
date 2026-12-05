@@ -1,4 +1,5 @@
 /** W-FamilyUI (#149): Loopback-only HTTP + WebSocket client for Wine background training bridge. */
+import { adaptQuickKeys, isQuickKey, type WineQuickKey } from './quickKeys';
 import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
@@ -6,10 +7,9 @@ import type { WineAcceptanceStatus } from './acceptance';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
 
-export type { WalkToCommand, WineNavStatus };
+export type { WalkToCommand, WineNavStatus, WineQuickKey };
 
-export type WineHotkey = 'F7' | 'F8';
-export type WineQuickKey = 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6' | 'F7' | 'F8';
+export type WineHotkey = WineQuickKey;
 export type WinePreferredAction = 'skill' | 'attack';
 export type BridgeConnState = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED';
 
@@ -23,8 +23,8 @@ export interface WineBgConfig extends WineMaintenanceConfig {
   healUsesPotion?: boolean;
   mapHealHpPct?: number;
   mapHealMpPct?: number;
-  mapHealHpKey?: WineQuickKey;
-  mapHealMpKey?: WineQuickKey;
+  mapHealHpKey?: WineQuickKey | null;
+  mapHealMpKey?: WineQuickKey | null;
   stopHpPct: number;
   stopMpPct: number;
   maxMinutes: number | null;
@@ -131,6 +131,8 @@ export interface WineBridgeStatus {
   lastAction: Record<string, unknown> | null;
   stopReason: string | null;
   config: WineBgConfig;
+  /** 橋接接受的快捷鍵；舊橋接沒有這欄。 */
+  quickKeys?: string[];
   recentEvents: WineBridgeEvent[];
   launch?: WineLaunchStatus | null;
   /** W-Nav：同一條 `/status` 裡的尋路進度。沒有這個欄位代表橋接還沒回。 */
@@ -276,8 +278,8 @@ export const DEFAULT_WINE_CONFIG: WineBgConfig = {
   healUsesPotion: false,
   mapHealHpPct: 40,
   mapHealMpPct: 0,
-  mapHealHpKey: 'F1',
-  mapHealMpKey: 'F2',
+  mapHealHpKey: null,
+  mapHealMpKey: null,
   stopHpPct: 5,
   stopMpPct: 0,
   maxMinutes: 30,
@@ -365,7 +367,7 @@ function sanitizeConfig(raw: Partial<WineBgConfig> | null | undefined): WineBgCo
   if (validPt(raw.patrolB)) {
     base.patrolB = [Math.max(0, Math.min(800, Math.round(raw.patrolB[0]))), Math.max(0, Math.min(600, Math.round(raw.patrolB[1])))];
   }
-  if (raw.hotkey === 'F7' || raw.hotkey === 'F8') base.hotkey = raw.hotkey;
+  if (isQuickKey(raw.hotkey)) base.hotkey = raw.hotkey;
   if (raw.preferred === 'skill' || raw.preferred === 'attack') base.preferred = raw.preferred;
   const clamp = (v: unknown, min: number, max: number, fb: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : fb;
@@ -381,12 +383,11 @@ function sanitizeConfig(raw: Partial<WineBgConfig> | null | undefined): WineBgCo
   base.mapHealMpPct = Math.max(clamp(raw.mapHealMpPct, 0, 100, base.mapHealMpPct ?? 0), clamp(raw.stopMpPct, 0, 99, base.stopMpPct));
   base.stopHpPct = Math.min(clamp(raw.stopHpPct, 0, 99, base.stopHpPct), STOP_FLOOR_PCT);
   base.stopMpPct = 0;
-  const validQk = (k: unknown): k is WineQuickKey =>
-    typeof k === 'string' && /^F[1-8]$/.test(k);
-  if (raw.healHotkey === null || validQk(raw.healHotkey)) base.healHotkey = raw.healHotkey;
+  // 舊設定裡的 F1–F4 不是快捷列的鍵，載入成未選。
+  if (isQuickKey(raw.healHotkey)) base.healHotkey = raw.healHotkey;
   if (typeof raw.healUsesPotion === 'boolean') base.healUsesPotion = raw.healUsesPotion;
-  if (validQk(raw.mapHealHpKey)) base.mapHealHpKey = raw.mapHealHpKey;
-  if (validQk(raw.mapHealMpKey)) base.mapHealMpKey = raw.mapHealMpKey;
+  if (isQuickKey(raw.mapHealHpKey)) base.mapHealHpKey = raw.mapHealHpKey;
+  if (isQuickKey(raw.mapHealMpKey)) base.mapHealMpKey = raw.mapHealMpKey;
   if (raw.maxMinutes === null || (typeof raw.maxMinutes === 'number' && Number.isFinite(raw.maxMinutes) && raw.maxMinutes > 0)) {
     base.maxMinutes = raw.maxMinutes;
   }
@@ -889,13 +890,18 @@ export class WineBridgeClient {
     });
   }
 
+  private wirePatch(patch: Partial<WineBgConfig>): Record<string, unknown> {
+    const status = this.snapshot.status;
+    return stripUnsupported(adaptQuickKeys(withoutInputDelivery(patch), status), status?.config);
+  }
+
   async updateConfig(patch: Partial<WineBgConfig>): Promise<WineBridgeStatus> {
-    const st = await this.postAndApply('/config', stripUnsupported(withoutInputDelivery(patch), this.snapshot.status?.config));
+    const st = await this.postAndApply('/config', this.wirePatch(patch));
     return st;
   }
 
   async start(patch?: Partial<WineBgConfig>): Promise<WineBridgeStatus> {
-    const st = await this.postAndApply('/start', stripUnsupported(withoutInputDelivery(patch ?? {}), this.snapshot.status?.config));
+    const st = await this.postAndApply('/start', this.wirePatch(patch ?? {}));
     return st;
   }
 

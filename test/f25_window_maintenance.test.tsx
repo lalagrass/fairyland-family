@@ -17,6 +17,8 @@ import { sanitizeGatherConfig } from '../src/panels/WineGatherPanel';
 import { WineTrainingPanel } from '../src/panels/WineTrainingPanel';
 import { assert, done, suite } from './helpers';
 
+import { WINE_QUICK_KEYS } from '../src/wine/quickKeys';
+
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 const win = new Window({ url: 'http://localhost:5173/family/' });
 Object.assign(globalThis, {
@@ -58,14 +60,14 @@ async function connected(config: WineBgConfig, extra: Record<string, unknown> = 
   return { client, posts };
 }
 
-const full: WineBgConfig = { ...NEW_CONFIG, encounterTrigger: 'summon_hotkey', summonKey: 'F3', maintGate: true, potionDryLimit: 2, turnPacingAt: 8 };
+const full: WineBgConfig = { ...NEW_CONFIG, encounterTrigger: 'summon_hotkey', summonKey: 'F9', maintGate: true, potionDryLimit: 2, turnPacingAt: 8 };
 
 suite('F25 序列化與相容');
 {
-  const modern = await connected(NEW_CONFIG);
+  const modern = await connected(NEW_CONFIG, { quickKeys: [...WINE_QUICK_KEYS] });
   await modern.client.updateConfig(full);
   await modern.client.start(full);
-  assert(modern.posts.every(p => p.body.encounterTrigger === 'summon_hotkey' && p.body.summonKey === 'F3'
+  assert(modern.posts.every(p => p.body.encounterTrigger === 'summon_hotkey' && p.body.summonKey === 'F9'
     && p.body.maintGate === true && p.body.potionDryLimit === 2 && p.body.turnPacingAt === 8), '新橋接收到全部欄位');
 
   const old = await connected(OLD_CONFIG);
@@ -81,7 +83,7 @@ suite('F25 序列化與相容');
   const base = loadSavedWineBridgeSettings(storage).settings;
   saveWineBridgeSettings(storage, { ...base, config: full });
   const back = loadSavedWineBridgeSettings(storage).settings.config!;
-  assert(back.summonKey === 'F3' && back.turnPacingAt === 8 && back.maintGate === true, '本機設定保留新欄位');
+  assert(back.summonKey === 'F9' && back.turnPacingAt === 8 && back.maintGate === true, '本機設定保留新欄位');
   saveWineBridgeSettings(storage, { ...base, config: DEFAULT_WINE_CONFIG });
   assert(!store.get(WINE_SETTINGS_STORAGE_KEY)!.includes('maintGate'), '沒設過的欄位不補預設，避免蓋掉橋接設定');
 }
@@ -94,7 +96,7 @@ suite('F25 驗證與文字');
   assert(maintenanceProblem({ ...NEW_CONFIG, summonCooldownMs: 10 }, NEW_CONFIG) !== null, '超出範圍');
   assert(maintenanceProblem({ ...NEW_CONFIG, summonCooldownMs: 10 }, OLD_CONFIG) === null, '舊橋接不檢查');
   assert(['potion_dry_hp', 'potion_dry_mp', 'maintenance_timeout'].every(r => /[一-龥]/.test(formatWineStopReason(r))), '停機原因有中文');
-  assert(formatWineEventLine({ tsMs: 0, type: 'action', action: { kind: 'summon', hotkey: 'F3' } }).includes('召怪：熱鍵 F3'), '召怪事件');
+  assert(formatWineEventLine({ tsMs: 0, type: 'action', action: { kind: 'summon', hotkey: 'F9' } }).includes('召怪：熱鍵 F9'), '召怪事件');
   assert(formatWineEventLine({ tsMs: 0, type: 'potion_dry', stat: 'mp' }).includes('補魔藥耗盡'), '耗盡事件');
   const m = parseMaintenanceStatus({ gate: true, holding: true, step: 'mp', potionDry: { limit: 2, hpMisses: 0, mpMisses: 1, dry: null } });
   assert(m?.step === 'mp' && m.potionDry?.mpMisses === 1 && parseMaintenanceStatus(null) === null, '解析 maintenance');
@@ -139,7 +141,8 @@ async function render(config: WineBgConfig, extra: Record<string, unknown> = {})
   assert(!old.q('wine-patrol-ax')!.disabled && !old.q('wine-maint-status'), '舊橋接巡走照舊');
   await old.unmount();
 
-  const summon = await render({ ...NEW_CONFIG, encounterTrigger: 'summon_hotkey', summonKey: 'F3' }, {
+  const summon = await render({ ...NEW_CONFIG, encounterTrigger: 'summon_hotkey', summonKey: 'F9' }, {
+    quickKeys: [...WINE_QUICK_KEYS],
     maintenance: { gate: false, holding: false, step: null, heldMs: 0, encounterTrigger: 'summon_hotkey', summons: 4, summonCooldownLeftMs: 1500, hotkeyDelivery: 'hold_wm', potionDry: { limit: 0, hpMisses: 0, mpMisses: 0, dry: null } },
     stopReason: 'potion_dry_hp',
   });
