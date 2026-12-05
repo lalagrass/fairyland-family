@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ 49caebf24d2727cb3bb2f0cd58f7c1b90a5cfc19
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ 041736c717f23ebed9b01c4bd75f8477facc127b
 /**
  * FX1：fairyland（純淨宿主）與 fairyland-family（智慧外掛）之間的外掛協定型別。
  *
@@ -22,10 +22,12 @@
  *   區域來自宿主的區域清單（工具產出），清單沒列到的地圖是 null，外掛顯示「未知」、不自己猜。
  * - 版本 8（F13，fairyland-family#76／fairyland#168）：快照 `nav` 可帶 `terrain`（目前地圖的碰撞格：欄、列、
  *   阻擋 bitset）。省略表示這張圖沒有碰撞格。舊版外掛不認得這個欄位，所以升版；沒帶 `terrain` 的快照仍然合法。
+ * - 版本 9（FX20，fairyland#291）：快照角色與家族成員帶 `bodyState`（身體狀態名稱與藥性數值）。藥性規則還沒
+ *   觀測到時是 `UNAVAILABLE`、數值與名稱都是 null。
  */
 
 /** 協定版本。欄位語意不相容地改變時才遞增。 */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 /** BroadcastChannel 名稱；遊戲與外掛兩個分頁必須同源才收得到。 */
 export const PLUGIN_CHANNEL_NAME = 'fairyland.plugin';
@@ -224,6 +226,14 @@ export interface SnapshotRampTint {
   outfit: [number, number, number];
 }
 
+/** v9：身體狀態。`name` 只有在十段區間已觀測時才有。 */
+export interface SnapshotBodyState {
+  status: DataAvailability;
+  reason?: string;
+  value: number | null;
+  name: string | null;
+}
+
 export interface SnapshotCharacter {
   name: string | null;
   level: number;
@@ -244,6 +254,7 @@ export interface SnapshotCharacter {
   movePath?: SnapshotMovePath | null;
   satiety?: number;
   maxSatiety?: number;
+  bodyState?: SnapshotBodyState;
   inventoryCount?: number;
   inventoryCap?: number;
   workSkills?: Record<number, number>;
@@ -437,6 +448,7 @@ export interface SnapshotFamilyMember {
   movePath?: SnapshotMovePath | null;
   gold: number;
   satiety: number;
+  bodyState?: SnapshotBodyState;
   inventoryCount: number;
   inventoryCap: number;
   inBattle: boolean;
