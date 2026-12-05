@@ -1,7 +1,7 @@
 {
   "_comment": "FX1 範例訊息。每個陣列元素都必須通過 guards.ts 對應的型別守衛；fairyland 與 fairyland-family 共用同一份。",
   "heartbeat": {
-    "v": 9,
+    "v": 10,
     "characterId": "char-demo-1",
     "ts": 1700000000000,
     "kind": "heartbeat",
@@ -13,7 +13,7 @@
     "clockOnly": false
   },
   "snapshot": {
-    "v": 9,
+    "v": 10,
     "characterId": "char-demo-1",
     "ts": 1700000000100,
     "kind": "snapshot",
@@ -133,6 +133,45 @@
           ]
         }
       ],
+      "quests": [
+        {
+          "questId": 90001,
+          "title": "範例步驟任務",
+          "npcId": "npc_demo_giver",
+          "npcName": "範例村長",
+          "minLevel": 1,
+          "status": "IN_PROGRESS",
+          "objectives": [],
+          "step": {
+            "index": 2,
+            "total": 3,
+            "type": "DELIVER_ITEM",
+            "description": "把範例物品交給範例村民",
+            "npcId": "npc_demo_villager",
+            "npcName": "範例村民",
+            "mapId": "10001",
+            "itemId": 1,
+            "itemName": "範例物品",
+            "count": 1
+          },
+          "rewardExp": 0,
+          "rewardCoins": 0,
+          "placeholderFields": ["rewardExp", "rewardCoins"]
+        },
+        {
+          "questId": 90002,
+          "title": "範例受阻任務",
+          "npcId": "npc_demo_giver",
+          "npcName": "範例村長",
+          "minLevel": 1,
+          "status": "AVAILABLE",
+          "objectives": [],
+          "blocked": { "reason": "MIN_REPUTATION", "message": "名聲不足，還不能接這個任務。" },
+          "rewardExp": 0,
+          "rewardCoins": 0,
+          "placeholderFields": ["minReputation", "blockedMessage", "rewardExp", "rewardCoins"]
+        }
+      ],
       "nav": {
         "status": "AVAILABLE",
         "reachableMaps": [
@@ -232,7 +271,7 @@
   },
   "events": [
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001000,
       "kind": "event",
@@ -243,7 +282,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001100,
       "kind": "event",
@@ -259,7 +298,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001200,
       "kind": "event",
@@ -273,7 +312,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001300,
       "kind": "event",
@@ -304,7 +343,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "kind": "event",
       "ts": 1700000001150,
@@ -328,7 +367,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "kind": "event",
       "ts": 1700000001160,
@@ -347,7 +386,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "kind": "event",
       "ts": 1700000001170,
@@ -358,7 +397,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "kind": "event",
       "ts": 1700000001180,
@@ -371,7 +410,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001400,
       "kind": "event",
@@ -382,7 +421,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001500,
       "kind": "event",
@@ -401,7 +440,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001600,
       "kind": "event",
@@ -423,7 +462,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001700,
       "kind": "event",
@@ -435,7 +474,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001800,
       "kind": "event",
@@ -447,7 +486,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001900,
       "kind": "event",
@@ -464,7 +503,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002000,
       "kind": "event",
@@ -475,7 +514,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002100,
       "kind": "event",
@@ -488,7 +527,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002200,
       "kind": "event",
@@ -500,7 +539,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002250,
       "kind": "event",
@@ -518,7 +557,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002260,
       "kind": "event",
@@ -529,7 +568,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000001650,
       "kind": "event",
@@ -566,7 +605,7 @@
   ],
   "commands": [
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002000,
       "kind": "command",
@@ -576,7 +615,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002100,
       "kind": "command",
@@ -589,7 +628,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002200,
       "kind": "command",
@@ -600,7 +639,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002300,
       "kind": "command",
@@ -611,7 +650,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002400,
       "kind": "command",
@@ -622,7 +661,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002500,
       "kind": "command",
@@ -634,7 +673,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002600,
       "kind": "command",
@@ -646,7 +685,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002700,
       "kind": "command",
@@ -657,7 +696,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002800,
       "kind": "command",
@@ -672,7 +711,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002900,
       "kind": "command",
@@ -682,7 +721,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003000,
       "kind": "command",
@@ -695,7 +734,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000002900,
       "kind": "command",
@@ -706,7 +745,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003100,
       "kind": "command",
@@ -717,7 +756,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003200,
       "kind": "command",
@@ -730,7 +769,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003300,
       "kind": "command",
@@ -743,7 +782,7 @@
       }
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003400,
       "kind": "command",
@@ -755,7 +794,7 @@
   ],
   "commandResults": [
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003000,
       "kind": "command-result",
@@ -763,7 +802,7 @@
       "status": "ACCEPTED"
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003100,
       "kind": "command-result",
@@ -773,7 +812,7 @@
       "message": "WORK_ONCE 要到 P3 才實作"
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003200,
       "kind": "command-result",
@@ -783,7 +822,7 @@
       "duplicate": true
     },
     {
-      "v": 9,
+      "v": 10,
       "characterId": "char-demo-1",
       "ts": 1700000003300,
       "kind": "command-result",
@@ -794,7 +833,7 @@
     }
   ],
   "staticData": {
-    "v": 9,
+    "v": 10,
     "characterId": "char-demo-1",
     "ts": 1700000000050,
     "kind": "static-data",

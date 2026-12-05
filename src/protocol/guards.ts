@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ 041736c717f23ebed9b01c4bd75f8477facc127b
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ f6ab414dd2f873b402f4bcea324b7377e92a3e3c
 /**
  * FX1：協定的執行期檢核（手寫型別守衛，不依賴任何套件）。
  * 宿主與外掛都用同一份：收到的訊息先過守衛，通過才當成型別化資料使用。
@@ -12,6 +12,8 @@ import {
   PLUGIN_COMMAND_TYPES,
   PROTOCOL_VERSION,
   QUEST_PLACEHOLDER_FIELDS,
+  QUEST_STEP_TYPES,
+  QUEST_BLOCK_REASONS,
   REJECT_REASON_CODES,
   type CommandMessage,
   type CommandResultMessage,
@@ -87,6 +89,13 @@ const isTargetMapHint = (h: unknown): boolean =>
   && (h.pools === undefined || (isArr(h.pools) && h.pools.every(isStr)));
 const isShopGood = (w: unknown): boolean =>
   isRec(w) && isNum(w.itemId) && strOrNull(w.name) && isNum(w.price) && optBool(w.pricePlaceholder);
+const isQuestStep = (s: unknown): boolean =>
+  isRec(s) && isNum(s.index) && isNum(s.total) && (QUEST_STEP_TYPES as readonly string[]).includes(s.type as string)
+  && isStr(s.description)
+  && [s.npcId, s.npcName, s.mapId, s.itemName].every(v => v === undefined || isNonEmptyStr(v))
+  && optNum(s.itemId) && optNum(s.count) && optNum(s.coins) && optNum(s.readyAtMs)
+  && (s.area === undefined || (isRec(s.area) && isNum(s.area.gx1) && isNum(s.area.gy1) && isNum(s.area.gx2) && isNum(s.area.gy2)))
+  && (s.choices === undefined || (isArr(s.choices) && s.choices.every(isStr)));
 const isQuestEntry = (q: unknown): boolean =>
   isRec(q) && isNum(q.questId) && isStr(q.title) && isStr(q.npcId) && isStr(q.npcName) && isNum(q.minLevel)
   && ['AVAILABLE', 'IN_PROGRESS', 'READY', 'COMPLETED'].includes(q.status as string)
@@ -102,7 +111,9 @@ const isQuestEntry = (q: unknown): boolean =>
   && isNum(q.rewardExp) && isNum(q.rewardCoins)
   && (q.placeholderFields === undefined || (isArr(q.placeholderFields)
     && q.placeholderFields.every(f => typeof f === 'string' && (QUEST_PLACEHOLDER_FIELDS as readonly string[]).includes(f))))
-  && (q.regionId === undefined || isNonEmptyStr(q.regionId));
+  && (q.regionId === undefined || isNonEmptyStr(q.regionId))
+  && (q.step === undefined || isQuestStep(q.step))
+  && (q.blocked === undefined || (isRec(q.blocked) && (QUEST_BLOCK_REASONS as readonly string[]).includes(q.blocked.reason as string) && isStr(q.blocked.message)));
 
 /** 指令內容（不含信封）。 */
 export function isPluginCommand(x: unknown): x is PluginCommand {
