@@ -39,9 +39,16 @@ import {
   type WineHotkey,
   type WineLaunchStatus,
   type WinePreferredAction,
-  type WineQuickKey,
   type WineTrainingSchedule,
 } from '../wine/wineBridgeClient';
+import {
+  QUICK_KEY_HINT,
+  mapHealWithheld,
+  needsQuickKeyHint,
+  quickKeyChoices,
+  skillKeyChoices,
+  type WineQuickKey,
+} from '../wine/quickKeys';
 import {
   formatExpPerHour,
   formatTrainingHours,
@@ -205,6 +212,7 @@ export function WineTrainingPanel({
   const validLoopback = isLoopbackBridgeUrl(urlInput);
   const bridgeConfig = connected ? st?.config : undefined;
   const configProblem = bridgeConfig ? maintenanceProblem(draft, bridgeConfig) : null;
+  const quickKeys = quickKeyChoices(connected ? st : null);
   const summonMode = bridgeSupportsMaintenance(bridgeConfig)
     && (draft.encounterTrigger ?? st?.config.encounterTrigger) === 'summon_hotkey';
 
@@ -350,8 +358,10 @@ export function WineTrainingPanel({
     setLocalMsg(null);
     setBusy(true);
     try {
+      const keep = mapHealWithheld(draft, st);
       await client.updateConfig(draft);
-      setDirty(false);
+      if (keep) patchSettings({ config: draft });
+      setDirty(keep);
       setLocalMsg('已套用背景練功策略');
     } catch (err) {
       setLocalMsg(err instanceof Error ? err.message : String(err));
@@ -364,8 +374,10 @@ export function WineTrainingPanel({
     setLocalMsg(null);
     setBusy(true);
     try {
+      const keep = mapHealWithheld(draft, st);
       await client.start(draft);
-      setDirty(false);
+      if (keep) patchSettings({ config: draft });
+      setDirty(keep);
     } catch (err) {
       setLocalMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -751,8 +763,9 @@ export function WineTrainingPanel({
                   value={draft.hotkey}
                   onChange={e => patchDraft({ hotkey: e.currentTarget.value as WineHotkey })}
                 >
-                  <option value="F7">F7（主招／技能）</option>
-                  <option value="F8">F8（備用／補血）</option>
+                  {skillKeyChoices(connected ? st : null).map(k => (
+                    <option key={k} value={k}>{k === 'F7' ? 'F7（預設）' : k}</option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -797,10 +810,11 @@ export function WineTrainingPanel({
                 補血熱鍵
                 <select
                   data-testid="wine-map-heal-hp-key"
-                  value={draft.mapHealHpKey ?? 'F1'}
-                  onChange={e => patchDraft({ mapHealHpKey: e.currentTarget.value as WineQuickKey })}
+                  value={quickKeys.includes(draft.mapHealHpKey!) ? draft.mapHealHpKey! : ''}
+                  onChange={e => patchDraft({ mapHealHpKey: (e.currentTarget.value || null) as WineQuickKey | null })}
                 >
-                  {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
+                  <option value="">未選</option>
+                  {quickKeys.map(k => (
                     <option key={k} value={k}>{k}</option>
                   ))}
                 </select>
@@ -820,15 +834,19 @@ export function WineTrainingPanel({
                 補魔熱鍵
                 <select
                   data-testid="wine-map-heal-mp-key"
-                  value={draft.mapHealMpKey ?? 'F2'}
-                  onChange={e => patchDraft({ mapHealMpKey: e.currentTarget.value as WineQuickKey })}
+                  value={quickKeys.includes(draft.mapHealMpKey!) ? draft.mapHealMpKey! : ''}
+                  onChange={e => patchDraft({ mapHealMpKey: (e.currentTarget.value || null) as WineQuickKey | null })}
                 >
-                  {(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as WineQuickKey[]).map(k => (
+                  <option value="">未選</option>
+                  {quickKeys.map(k => (
                     <option key={k} value={k}>{k}</option>
                   ))}
                 </select>
               </label>
             </div>
+            {needsQuickKeyHint(draft, bridgeSupportsMaintenance(bridgeConfig)) && (
+              <p className="muted" data-testid="wine-quick-key-hint">{QUICK_KEY_HINT}</p>
+            )}
             <WineMaintenanceSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
             {stepExtras?.heal && (
               <>

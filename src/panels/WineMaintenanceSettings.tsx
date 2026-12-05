@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import type { WineBgConfig, WineBridgeStatus, WineQuickKey } from '../wine/wineBridgeClient';
+import type { WineBgConfig, WineBridgeStatus } from '../wine/wineBridgeClient';
+import { quickKeyChoices, type WineQuickKey } from '../wine/quickKeys';
 import {
   MAINTENANCE_DEFAULTS,
   MAINTENANCE_RANGES,
@@ -12,8 +13,6 @@ import {
 } from '../wine/maintenanceSettings';
 import type { GatherLoopRunner, PotionDryAction } from '../wine/gatherLoop';
 import { saveGatherConfig } from './WineGatherPanel';
-
-const KEYS: WineQuickKey[] = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'];
 
 export function WineMaintenanceStatusLine({ status }: { status: WineBridgeStatus | null }) {
   const m = parseMaintenanceStatus(status?.maintenance);
@@ -84,13 +83,17 @@ export function WineMaintenanceSettings({ section, draft, patch, status, runner 
         onChange={e => patch({ [key]: Math.max(0, Math.round((Number(e.currentTarget.value) || 0) * unit)) })} />
     </label>;
   };
-  const keySelect = (key: 'foodKey' | 'restKey' | 'summonKey' | 'healHotkey', label: string, testId: string) => <label>{label}
-    <select data-testid={testId} value={(key === 'healHotkey' ? draft.healHotkey : v[key]) ?? ''}
-      onChange={e => patch({ [key]: (e.currentTarget.value || null) as WineQuickKey | null })}>
-      <option value="">未指定</option>
-      {KEYS.map(k => <option key={k} value={k}>{k}</option>)}
-    </select>
-  </label>;
+  const keys = quickKeyChoices(status);
+  const keySelect = (key: 'foodKey' | 'restKey' | 'summonKey' | 'healHotkey', label: string, testId: string) => {
+    const chosen = key === 'healHotkey' ? draft.healHotkey : v[key];
+    return <label>{label}
+      <select data-testid={testId} value={chosen && keys.includes(chosen) ? chosen : ''}
+        onChange={e => patch({ [key]: (e.currentTarget.value || null) as WineQuickKey | null })}>
+        <option value="">未選</option>
+        {keys.map(k => <option key={k} value={k}>{k}</option>)}
+      </select>
+    </label>;
+  };
 
   const unsupported = (testId: string, text: string) => <p className="muted" data-testid={testId}>{text}</p>;
   const body = {
