@@ -259,6 +259,9 @@ export const WINE_SETTINGS_STORAGE_KEY = 'fairyland_family:wine_bridge_settings:
 /** 本機設定格式版本。v1（沒有 `v` 欄位）存的 `preferred` 分不出是使用者選的還是舊預設「技能優先」，載入時改回預設「普攻優先」。 */
 export const WINE_SETTINGS_VERSION = 2;
 export const DEFAULT_PREVIEW_INTERVAL_MS = 1000;
+/** 緊急停機底線（%）。一般停機靠「補不起來」判定，不再讓使用者設停機百分比。 */
+export const STOP_FLOOR_PCT = 5;
+
 export const DEFAULT_MICRO_DISTANCE = 25;
 export const MICRO_PATROL_START_X = 390;
 export const MAX_MICRO_DISTANCE = 800 - MICRO_PATROL_START_X;
@@ -268,14 +271,14 @@ export const DEFAULT_WINE_CONFIG: WineBgConfig = {
   patrolB: [540, 300],
   hotkey: 'F7',
   preferred: 'attack',
-  healAtPct: 35,
+  healAtPct: 40,
   healHotkey: null,
   healUsesPotion: false,
-  mapHealHpPct: 0,
+  mapHealHpPct: 40,
   mapHealMpPct: 0,
   mapHealHpKey: 'F1',
   mapHealMpKey: 'F2',
-  stopHpPct: 15,
+  stopHpPct: 5,
   stopMpPct: 0,
   maxMinutes: 30,
   maxRoundTrips: null,
@@ -366,11 +369,18 @@ function sanitizeConfig(raw: Partial<WineBgConfig> | null | undefined): WineBgCo
   if (raw.preferred === 'skill' || raw.preferred === 'attack') base.preferred = raw.preferred;
   const clamp = (v: unknown, min: number, max: number, fb: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : fb;
-  base.healAtPct = clamp(raw.healAtPct, 0, 100, base.healAtPct);
-  base.mapHealHpPct = clamp(raw.mapHealHpPct, 0, 100, base.mapHealHpPct ?? 0);
-  base.mapHealMpPct = clamp(raw.mapHealMpPct, 0, 100, base.mapHealMpPct ?? 0);
-  base.stopHpPct = clamp(raw.stopHpPct, 0, 99, base.stopHpPct);
-  base.stopMpPct = clamp(raw.stopMpPct, 0, 99, base.stopMpPct);
+  // 補血線與停機線合成一條：補血線取舊設定的最大值，停機線只留緊急底線（舊值超過 5% 就降到 5%），低魔停機關閉。
+  // 補不起來才停機（藥水耗盡判定）。這個轉換重複套用結果不變。
+  const heal = Math.max(
+    clamp(raw.healAtPct, 0, 100, base.healAtPct),
+    clamp(raw.mapHealHpPct, 0, 100, base.mapHealHpPct ?? 0),
+    clamp(raw.stopHpPct, 0, 99, base.stopHpPct),
+  );
+  base.healAtPct = heal;
+  base.mapHealHpPct = heal;
+  base.mapHealMpPct = Math.max(clamp(raw.mapHealMpPct, 0, 100, base.mapHealMpPct ?? 0), clamp(raw.stopMpPct, 0, 99, base.stopMpPct));
+  base.stopHpPct = Math.min(clamp(raw.stopHpPct, 0, 99, base.stopHpPct), STOP_FLOOR_PCT);
+  base.stopMpPct = 0;
   const validQk = (k: unknown): k is WineQuickKey =>
     typeof k === 'string' && /^F[1-8]$/.test(k);
   if (raw.healHotkey === null || validQk(raw.healHotkey)) base.healHotkey = raw.healHotkey;
