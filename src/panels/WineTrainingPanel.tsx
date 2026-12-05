@@ -6,6 +6,8 @@ import { WineInputMode } from './WineInputMode';
 import { WineMemscan } from './WineMemscan';
 import { WineAcceptance } from './WineAcceptance';
 import { acceptanceRunning } from '../wine/acceptance';
+import { WineCombatSettings, WineCombatStatus } from './WineCombatSettings';
+import { combatProblem } from '../wine/combatSettings';
 import { WineMaintenanceSettings, WineMaintenanceStatusLine } from './WineMaintenanceSettings';
 import { MAINTENANCE_STEP_LABELS, bridgeSupportsMaintenance, maintenanceProblem } from '../wine/maintenanceSettings';
 import type { GatherLoopRunner } from '../wine/gatherLoop';
@@ -21,6 +23,7 @@ import {
   DEFAULT_BRIDGE_URL,
   DEFAULT_WINE_CONFIG,
   DEFAULT_WINE_SCHEDULE,
+  PATROL_PRESETS,
   WineBridgeClient,
   formatWineEventLine,
   formatWineStopReason,
@@ -71,6 +74,7 @@ const PHASE_LABELS: Record<string, string> = {
   stopped: '已停止',
   summon_wait: '等召怪',
   turn_pacing: '等回合出手',
+  pet_command: '寵物指令',
   ...Object.fromEntries(Object.entries(MAINTENANCE_STEP_LABELS).map(([k, v]) => [`maintenance_hold_${k}`, `維護暫停：${v}`])),
 };
 
@@ -118,7 +122,7 @@ export function startBlockedReason(connected: boolean, connecting: boolean, runn
   return null;
 }
 
-/** F27：MAA 式步驟清單。#113 的帶寵設定接在「抓寵目標」，解毒接在「補血補魔」。 */
+/** F27：MAA 式步驟清單。 */
 export const TRAINING_STEPS = [
   { id: 'patrol', label: '巡邏與遇敵' },
   { id: 'battle', label: '戰鬥策略' },
@@ -211,7 +215,7 @@ export function WineTrainingPanel({
   const stats = trainingStats(connected ? st : null, nowMs);
   const validLoopback = isLoopbackBridgeUrl(urlInput);
   const bridgeConfig = connected ? st?.config : undefined;
-  const configProblem = bridgeConfig ? maintenanceProblem(draft, bridgeConfig) : null;
+  const configProblem = bridgeConfig ? maintenanceProblem(draft, bridgeConfig) ?? combatProblem(draft, st) : null;
   const quickKeys = quickKeyChoices(connected ? st : null);
   const summonMode = bridgeSupportsMaintenance(bridgeConfig)
     && (draft.encounterTrigger ?? st?.config.encounterTrigger) === 'summon_hotkey';
@@ -601,6 +605,7 @@ export function WineTrainingPanel({
           <span>{`動作 ${st?.actionsSent ?? 0} 次`}</span>
         </div>
         <WineMaintenanceStatusLine status={connected ? st : null} />
+        <WineCombatStatus status={connected ? st : null} />
         {stopReasonText && (
           <div className="wine-stop-reason" data-testid="wine-stop-reason">
             {`停機原因：${stopReasonText}`}
@@ -658,6 +663,15 @@ export function WineTrainingPanel({
               >
                 原地微移
               </button>
+            </div>
+            <div className="wine-config-head" data-testid="wine-patrol-presets">
+              <span>四方向預設</span>
+              {PATROL_PRESETS.map(preset => (
+                <button key={preset.id} type="button" className="item" data-testid={`wine-preset-${preset.id}`} disabled={summonMode}
+                  onClick={() => patchDraft({ patrolA: [...preset.a], patrolB: [...preset.b] })}>
+                  {preset.label}
+                </button>
+              ))}
             </div>
             <div className="wine-form-grid">
               <label>
@@ -781,7 +795,7 @@ export function WineTrainingPanel({
               </label>
             </div>
             <WineMaintenanceSettings section="pacing" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
-            <WineMaintenanceSettings section="extra" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineCombatSettings section="battle" draft={draft} patch={patchDraft} status={connected ? st : null} />
             {stepExtras?.battle && (
               <>
                 <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
@@ -848,6 +862,7 @@ export function WineTrainingPanel({
               <p className="muted" data-testid="wine-quick-key-hint">{QUICK_KEY_HINT}</p>
             )}
             <WineMaintenanceSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineCombatSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} />
             {stepExtras?.heal && (
               <>
                 <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>
@@ -858,6 +873,7 @@ export function WineTrainingPanel({
           <div className="train-step-pane" data-testid="train-step-maint" hidden={step !== 'maint'}>
             <h4 className="train-scope">官方視窗</h4>
             <WineMaintenanceSettings section="maint" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineCombatSettings section="maint" draft={draft} patch={patchDraft} status={connected ? st : null} />
             {!connected && <p className="muted">連線官方視窗後顯示戰前維護設定。</p>}
             {stepExtras?.maint && (
               <>
@@ -868,8 +884,8 @@ export function WineTrainingPanel({
           </div>
           <div className="train-step-pane" data-testid="train-step-capture" hidden={step !== 'capture'}>
             <h4 className="train-scope">官方視窗</h4>
-            <WineMaintenanceSettings section="pet" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
-            {!connected && <p className="muted">官方視窗的帶寵設定尚未提供。</p>}
+            <WineCombatSettings section="capture" draft={draft} patch={patchDraft} status={connected ? st : null} />
+            {!connected && <p className="muted">連線官方視窗後顯示抓寵設定。</p>}
             {stepExtras?.capture && (
               <>
                 <h4 className="train-scope">{`遊戲角色${scopeName ? `：${scopeName}` : ''}`}</h4>

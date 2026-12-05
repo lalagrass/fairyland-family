@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { WineBgConfig, WineBridgeStatus } from '../wine/wineBridgeClient';
+import { bridgeSupportsPet } from '../wine/combatSettings';
 import { quickKeyChoices, type WineQuickKey } from '../wine/quickKeys';
 import {
   MAINTENANCE_DEFAULTS,
@@ -60,7 +61,7 @@ function PotionDryActionSelect({ runner, supported }: { runner: GatherLoopRunner
   </>;
 }
 
-export type MaintenanceSection = 'encounter' | 'pacing' | 'maint' | 'heal' | 'pet' | 'extra';
+export type MaintenanceSection = 'encounter' | 'pacing' | 'maint' | 'heal';
 
 /** F27：同一組設定依練功步驟分段顯示。 */
 export function WineMaintenanceSettings({ section, draft, patch, status, runner }: {
@@ -134,7 +135,7 @@ export function WineMaintenanceSettings({ section, draft, patch, status, runner 
           {number('restIntervalMs', 'wine-rest-interval')}
           {number('restHoldMs', 'wine-rest-hold')}
         </div>
-        <p className="muted">飽食度與藥性不讀取：食物、休息／祈禱只按間隔送鍵。</p>
+        {!bridgeSupportsPet(status) && <p className="muted">飽食度與藥性不讀取：食物、休息／祈禱只按間隔送鍵。</p>}
       </>
     ) : unsupported('wine-gate-unsupported', '戰前維護：橋接尚未支援'),
     heal: maint ? (
@@ -150,8 +151,6 @@ export function WineMaintenanceSettings({ section, draft, patch, status, runner 
         {runner && <PotionDryActionSelect runner={runner} supported={status.supply != null} />}
       </div>
     ) : unsupported('wine-dry-unsupported', '藥水耗盡保護：橋接尚未支援'),
-    pet: unsupported('wine-pet-unsupported', '帶寵戰鬥模式、寵物技能與戰後寵物補血／重召：橋接尚未支援'),
-    extra: unsupported('wine-extra-unsupported', '解毒、戰鬥策略模式與特殊怪例外（視窗練功）：橋接尚未支援'),
   }[section];
 
   return <div className="wine-maint" data-testid={`wine-maint-${section}`}>{body}</div>;

@@ -2,6 +2,7 @@
  * F25：視窗練功的遇敵方式、戰前維護、藥水耗盡保護與回合節流設定（橋接 `/config` 與 `/status`）。
  * 這裡只有使用者輸入的熱鍵與通用門檻；預設值是橋接工具自己的操作參數，不是遊戲數值。
  */
+import { UPKEEP_STEP_LABELS } from './combatSettings';
 import { isQuickKey, type WineQuickKey } from './quickKeys';
 import type { WineBgConfig } from './wineBridgeClient';
 
@@ -152,5 +153,6 @@ export function parseMaintenanceStatus(raw: unknown): WineMaintenanceStatus | nu
 }
 
 export const MAINTENANCE_STEP_LABELS: Record<string, string> = {
+  ...UPKEEP_STEP_LABELS,
   hp: '補血', mp: '補魔', food: '食物', rest: '休息／祈禱', summon: '召怪',
 };
