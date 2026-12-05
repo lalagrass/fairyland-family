@@ -4,6 +4,7 @@ import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
 import type { WineAcceptanceStatus } from './acceptance';
+import { bridgeSupportsToxicity, type WineToxicityConfig } from './toxicity';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
 import { UPKEEP_STEP_LABELS, pickCombatConfig, stripUnsupportedCombat, type WineCombatConfig } from './combatSettings';
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
@@ -945,6 +946,12 @@ export class WineBridgeClient {
   async updateConfig(patch: Partial<WineBgConfig>): Promise<WineBridgeStatus> {
     const st = await this.postAndApply('/config', this.wirePatch(patch));
     return st;
+  }
+
+  /** 藥性觀測設定只在這裡送；舊橋接沒有這些欄位，一律不送。 */
+  async setToxicityConfig(patch: WineToxicityConfig): Promise<WineBridgeStatus> {
+    if (!bridgeSupportsToxicity(this.snapshot.status?.config)) throw new Error('橋接尚未支援藥性觀測');
+    return this.postAndApply('/config', { ...patch });
   }
 
   async start(patch?: Partial<WineBgConfig>): Promise<WineBridgeStatus> {

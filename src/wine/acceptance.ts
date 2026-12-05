@@ -1,4 +1,5 @@
 /** F23 (#107): 顯示模型——橋接 `/status.acceptance`（欄位以 fairyland [WL-R1] 為準；全選填，只放標籤與中文原因，不放位址或數值）。 */
+import type { WineToxicityStatus } from './toxicity';
 import type { WineBridgeStatus } from './wineBridgeClient';
 
 export type AcceptanceStepState = 'pending' | 'running' | 'passed' | 'failed' | 'skipped';
@@ -25,6 +26,8 @@ export interface WineAcceptanceStatus {
   stateSource?: string | null;
   battles?: { completed?: number | null; target?: number | null } | null;
   stopRequested?: boolean | null;
+  /** 藥性觀測（有開才有）。 */
+  toxicity?: WineToxicityStatus | null;
 }
 
 /** 按下「實機驗收」後顯示的確認文字（照 issue）。 */
