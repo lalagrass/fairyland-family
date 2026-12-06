@@ -3,6 +3,7 @@ import { adaptQuickKeys, isQuickKey, type WineQuickKey } from './quickKeys';
 import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
+import type { StageRect, WineQuestRecordStatus } from './questRecord';
 import type { WineAcceptanceStatus } from './acceptance';
 import { bridgeSupportsToxicity, type WineToxicityConfig } from './toxicity';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
@@ -161,6 +162,8 @@ export interface WineBridgeStatus {
   state?: WineStateStatus | null;
   /** F22：自動找記憶體位址進度（選填；舊橋接沒有）。 */
   memscan?: WineMemscanStatus | null;
+  /** fairyland#305：官方任務錄製（選填；舊橋接沒有）。 */
+  questRecord?: WineQuestRecordStatus | null;
   /** F23：實機一鍵驗收進度（選填；舊橋接沒有）。 */
   acceptance?: WineAcceptanceStatus | null;
   /** F25：維護／召怪狀態（選填；沒跑過是 null，舊橋接沒有）。用 `parseMaintenanceStatus` 讀。 */
@@ -370,9 +373,10 @@ export function frameErrorHint(err: unknown): string | null {
 export function framePreviewUrl(
   baseHttpUrl: string,
   overlay: boolean,
+  width = 480,
 ): string | null {
   const base = normalizeLoopbackBridgeUrl(baseHttpUrl);
-  return base ? `${base}/frame?overlay=${overlay ? '1' : '0'}&w=480` : null;
+  return base ? `${base}/frame?overlay=${overlay ? '1' : '0'}&w=${width}` : null;
 }
 
 function sanitizeConfig(raw: Partial<WineBgConfig> | null | undefined): WineBgConfig {
@@ -1031,6 +1035,41 @@ export class WineBridgeClient {
     }
   }
 
+  /** fairyland#305：官方任務錄製。橋接只觀察，不送輸入。`rect` 是 800x600 邏輯座標，null＝清除。 */
+  async questRecordRect(rect: StageRect | null): Promise<void> {
+    await this.postQuestRecord('/quest_record/rect', { rect });
+  }
+
+  async questRecordStart(): Promise<void> {
+    await this.postQuestRecord('/quest_record/start', {});
+  }
+
+  async questRecordMark(kind: string): Promise<void> {
+    await this.postQuestRecord('/quest_record/mark', { kind });
+  }
+
+  async questRecordStop(): Promise<void> {
+    await this.postQuestRecord('/quest_record/stop', {});
+  }
+
+  private async postQuestRecord(path: string, body: Record<string, unknown>): Promise<void> {
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) {
+      const err = new Error('僅允許本機連線位址');
+      this.emit({ error: err.message });
+      throw err;
+    }
+    try {
+      // 回應是 `ok` 加上整份錄製狀態。
+      const { ok: _ok, marked: _marked, ...qr } = await this.requestJson<WineQuestRecordStatus & { ok?: boolean; marked?: unknown }>(url, 'POST', path, body);
+      const prev = this.snapshot.status;
+      if (prev) this.applyStatus({ ...prev, questRecord: qr });
+    } catch (err) {
+      this.notePostError(err);
+      throw err;
+    }
+  }
+
   /** F23：`POST /acceptance`（橋接只收 loopback、同時只跑一個）。停止沿用既有 `stop()`（`/stop`）。 */
   async acceptanceStart(): Promise<WineAcceptanceStatus | null> {
     const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
@@ -1070,8 +1109,8 @@ export class WineBridgeClient {
     }
   }
 
-  async fetchFrame(overlay: boolean, signal: AbortSignal): Promise<{ image: Blob; info: WineFrameInfo }> {
-    const url = framePreviewUrl(this.snapshot.baseUrl, overlay);
+  async fetchFrame(overlay: boolean, signal: AbortSignal, width?: number): Promise<{ image: Blob; info: WineFrameInfo }> {
+    const url = framePreviewUrl(this.snapshot.baseUrl, overlay, width);
     if (!url) throw new Error('橋接位址無效');
     const response = await this.fetchFn(url, { signal, cache: 'no-store', redirect: 'error' });
     if (!response.ok) {
