@@ -675,6 +675,13 @@ button.chip[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); 
   .train-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .wine-diagnostics button, .wine-diagnostics .wine-diag button { min-width: 44px; min-height: 44px; }
+/* 官方任務錄製：框選對話框範圍。 */
+.quest-rec { margin: 8px 0; overflow-wrap: anywhere; }
+.quest-rec-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.quest-rec-actions select { min-height: 44px; }
+.quest-rec-stage { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; touch-action: none; user-select: none; }
+.quest-rec-stage img { display: block; max-width: 100%; height: auto; }
+.quest-rec-box { position: absolute; border: 2px solid var(--warn); background: rgba(255,200,80,.18); pointer-events: none; }
 /* F12：名冊篩選與「詳情」的觸控目標至少 44px。 */
 [data-testid="roster-filter"], [data-testid^="roster-filter-"] { min-height: 44px; }
 .member-more { min-width: 44px; min-height: 44px; }

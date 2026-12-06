@@ -4,6 +4,7 @@ import { WineDiagnosticsBar } from './WineDiagnosticsBar';
 import { WineInputSelfTest } from './WineInputSelfTest';
 import { WineInputMode } from './WineInputMode';
 import { WineMemscan } from './WineMemscan';
+import { WineQuestRecorder } from './WineQuestRecorder';
 import { WineAcceptance } from './WineAcceptance';
 import { acceptanceRunning } from '../wine/acceptance';
 import { WineCombatSettings, WineCombatStatus } from './WineCombatSettings';
@@ -545,6 +546,7 @@ export function WineTrainingPanel({
       <WineMemscan client={client} snap={snap} connected={connected} running={isRunning || acceptanceRunning(st?.acceptance)} />
       <WineAcceptance client={client} snap={snap} connected={connected} running={isRunning} />
       <WineInputSelfTest client={client} snap={snap} connected={connected} running={isRunning} />
+      <WineQuestRecorder client={client} snap={snap} connected={connected} />
       {st?.observeMs && (
         <div className="muted" data-testid="wine-observe-ms">{`辨識耗時 平均 ${st.observeMs.avg} ms／最長 ${st.observeMs.max} ms`}</div>
       )}
