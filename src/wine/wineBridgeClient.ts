@@ -4,6 +4,7 @@ import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
 import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
 import type { StageRect, WineQuestRecordStatus } from './questRecord';
+import type { WineQuestRunPlan, WineQuestRunRequest, WineQuestRunStatus } from './questRun';
 import type { WineAcceptanceStatus } from './acceptance';
 import { bridgeSupportsToxicity, type WineToxicityConfig } from './toxicity';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
@@ -164,6 +165,8 @@ export interface WineBridgeStatus {
   memscan?: WineMemscanStatus | null;
   /** fairyland#305：官方任務錄製（選填；舊橋接沒有）。 */
   questRecord?: WineQuestRecordStatus | null;
+  /** fairyland#307：官方版一鍵解任務（選填；舊橋接沒有）。 */
+  questRun?: WineQuestRunStatus | null;
   /** F23：實機一鍵驗收進度（選填；舊橋接沒有）。 */
   acceptance?: WineAcceptanceStatus | null;
   /** F25：維護／召怪狀態（選填；沒跑過是 null，舊橋接沒有）。用 `parseMaintenanceStatus` 讀。 */
@@ -1064,6 +1067,34 @@ export class WineBridgeClient {
       const { ok: _ok, marked: _marked, ...qr } = await this.requestJson<WineQuestRecordStatus & { ok?: boolean; marked?: unknown }>(url, 'POST', path, body);
       const prev = this.snapshot.status;
       if (prev) this.applyStatus({ ...prev, questRecord: qr });
+    } catch (err) {
+      this.notePostError(err);
+      throw err;
+    }
+  }
+
+  /** fairyland#307：`dryRun` 只回清單；否則開始，回目前狀態。 */
+  async questRunStart(request: WineQuestRunRequest): Promise<WineQuestRunPlan | null> {
+    const res = await this.postQuestRun('/quest_run/start', { ...request });
+    return request.dryRun ? res.plan ?? null : null;
+  }
+
+  async questRunStop(): Promise<void> {
+    await this.postQuestRun('/quest_run/stop', {});
+  }
+
+  private async postQuestRun(path: string, body: Record<string, unknown>): Promise<WineQuestRunStatus> {
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) {
+      const err = new Error('僅允許本機連線位址');
+      this.emit({ error: err.message });
+      throw err;
+    }
+    try {
+      const { ok: _ok, dryRun, ...qr } = await this.requestJson<WineQuestRunStatus & { ok?: boolean; dryRun?: boolean }>(url, 'POST', path, body);
+      const prev = this.snapshot.status;
+      if (prev && !dryRun) this.applyStatus({ ...prev, questRun: qr });
+      return qr;
     } catch (err) {
       this.notePostError(err);
       throw err;
