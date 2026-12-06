@@ -431,6 +431,7 @@ export class WorkQueue {
     }
     if (
       this.stopConditions.minSatiety !== null &&
+      tgt.satiety !== null &&
       tgt.satiety <= this.stopConditions.minSatiety
     ) {
       this.stop('NO_STAMINA', `停止條件觸發：飽食度 ${tgt.satiety} ≤ ${this.stopConditions.minSatiety}`);
@@ -859,7 +860,7 @@ export class WorkQueue {
         this.sendPending({ type: 'CHOOSE_DIALOG_OPTION', optionId: 'CLOSE_SHOP' }, '離開沒有該工具的商店', 'CLOSE_SHOP');
         return;
       }
-      if (st.character && st.character.gold < good.price) {
+      if (st.character && st.character.gold !== null && st.character.gold < good.price) {
         this.stop('INSUFFICIENT_GOLD', `金錢不足購買【${toolName}】（需要 ${good.price}）`);
         return;
       }

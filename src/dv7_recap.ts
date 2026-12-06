@@ -6,8 +6,8 @@ export interface SessionCheckpoint {
   characterName: string;
   mapId: string;
   mapName: string;
-  level: number;
-  gold: number;
+  level: number | null;
+  gold: number | null;
   items: Record<string, number>;
 }
 
@@ -82,8 +82,8 @@ export function computeWelcomeRecap(
 ): WelcomeRecapSummary | null {
   if (prev.characterId !== curr.characterId) return null;
   const awayMs = Math.max(0, curr.savedAt - prev.savedAt);
-  const goldDelta = curr.gold - prev.gold;
-  const levelDelta = curr.level - prev.level;
+  const goldDelta = curr.gold !== null && prev.gold !== null ? curr.gold - prev.gold : 0;
+  const levelDelta = curr.level !== null && prev.level !== null ? curr.level - prev.level : 0;
   const mapChanged = prev.mapId !== curr.mapId;
 
   const itemDeltas: Array<{ name: string; delta: number }> = [];
@@ -130,8 +130,8 @@ export function buildStopRecap(
     awayMs: Math.max(0, curr.savedAt - prev.savedAt),
     awayText: formatAwayDuration(Math.max(0, curr.savedAt - prev.savedAt)),
     mapTransition: prev.mapId !== curr.mapId ? `${prev.mapName} → ${curr.mapName}` : null,
-    levelDelta: curr.level - prev.level,
-    goldDelta: curr.gold - prev.gold,
+    levelDelta: curr.level !== null && prev.level !== null ? curr.level - prev.level : 0,
+    goldDelta: curr.gold !== null && prev.gold !== null ? curr.gold - prev.gold : 0,
     itemDeltas: [],
     highlights: [],
     automation,

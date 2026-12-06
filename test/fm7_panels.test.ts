@@ -159,6 +159,7 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   s = {
     ...s,
     staticData: {
+      ...(JSON.parse(JSON.stringify(ex.staticData.staticData))),
       schema: 'static-data',
       version: 'fm7-test',
       recipes: [],

@@ -1,14 +1,18 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ f6ab414dd2f873b402f4bcea324b7377e92a3e3c
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ f3a02298653db63fa48049d4fee5427a15249127
 /**
  * FX1：協定的執行期檢核（手寫型別守衛，不依賴任何套件）。
  * 宿主與外掛都用同一份：收到的訊息先過守衛，通過才當成型別化資料使用。
  */
 import {
   BATTLE_ACTION_KINDS,
+  BATTLE_EXECUTION_MODES,
+  CAPABILITY_FIELDS,
   COMPLETION_CODES,
   COMPLETION_OUTCOMES,
+  FIELD_READ_SOURCES,
   GAME_EVENT_TYPES,
+  HOST_KINDS,
   PLUGIN_COMMAND_TYPES,
   PROTOCOL_VERSION,
   QUEST_PLACEHOLDER_FIELDS,
@@ -20,6 +24,7 @@ import {
   type EventMessage,
   type GameEvent,
   type HeartbeatMessage,
+  type HostCapabilities,
   type PluginCommand,
   type PluginMessage,
   type SceneSnapshot,
@@ -220,8 +225,8 @@ function isBodyStateOrUndef(b: unknown): boolean {
 export function isSceneSnapshot(x: unknown): x is SceneSnapshot {
   if (!isRec(x) || x.schema !== 'scene-snapshot' || !isNonEmptyStr(x.mapId) || !strOrNull(x.mapName) || !isRegionRefOrNull(x.region)) return false;
   const c = x.character;
-  if (!isRec(c) || !strOrNull(c.name) || !isNum(c.level) || !numOrNull(c.hp) || !numOrNull(c.maxHp)
-    || !numOrNull(c.mp) || !numOrNull(c.maxMp) || !isNum(c.gold) || !isNum(c.x) || !isNum(c.y) || !isNum(c.dir) || !isBool(c.inBattle)
+  if (!isRec(c) || !strOrNull(c.name) || !numOrNull(c.level) || !numOrNull(c.hp) || !numOrNull(c.maxHp)
+    || !numOrNull(c.mp) || !numOrNull(c.maxMp) || !numOrNull(c.gold) || !isNum(c.x) || !isNum(c.y) || !isNum(c.dir) || !isBool(c.inBattle)
     || !optStr(c.modelId) || !optStr(c.weaponModel) || !isRampTintOrUndef(c.tint)
     || !isVisualActionOrUndef(c.action) || !isMovePathOrNullOrUndef(c.movePath)
     || !optNum(c.satiety) || !optNum(c.maxSatiety) || !isBodyStateOrUndef(c.bodyState) || !optNum(c.inventoryCount) || !optNum(c.inventoryCap)
@@ -257,11 +262,11 @@ export function isSceneSnapshot(x: unknown): x is SceneSnapshot {
     const f = x.family;
     const isItem = (i: unknown): boolean => isRec(i) && isNum(i.itemId) && strOrNull(i.name) && isNum(i.count);
     const isMember = (m: unknown): boolean =>
-      isRec(m) && isNonEmptyStr(m.characterId) && strOrNull(m.name) && isNum(m.level)
+      isRec(m) && isNonEmptyStr(m.characterId) && strOrNull(m.name) && numOrNull(m.level)
       && isNonEmptyStr(m.mapId) && strOrNull(m.mapName) && isRegionRefOrNull(m.region) && isNum(m.x) && isNum(m.y)
       && optNum(m.dir) && optStr(m.modelId) && optStr(m.weaponModel) && isRampTintOrUndef(m.tint)
       && isVisualActionOrUndef(m.action) && isMovePathOrNullOrUndef(m.movePath)
-      && isNum(m.gold) && isNum(m.satiety) && isBodyStateOrUndef(m.bodyState) && isNum(m.inventoryCount) && isNum(m.inventoryCap)
+      && numOrNull(m.gold) && numOrNull(m.satiety) && isBodyStateOrUndef(m.bodyState) && isNum(m.inventoryCount) && isNum(m.inventoryCap)
       && isBool(m.inBattle) && isArr(m.inventory) && m.inventory.every(isItem) && isRec(m.workSkills)
       && (m.activeWork === undefined || m.activeWork === null || isActiveWork(m.activeWork));
     if (!isRec(f) || !isNonEmptyStr(f.activeCharacterId) || !isNum(f.maxSlots)
@@ -329,10 +334,25 @@ export function isSnapshotMessage(x: unknown): x is SnapshotMessage {
     && (x.inReplyTo === undefined || isStr(x.inReplyTo)) && isSceneSnapshot(x.snapshot);
 }
 
+export function isHostCapabilities(x: unknown): x is HostCapabilities {
+  if (!isRec(x)) return false;
+  if (!(HOST_KINDS as readonly string[]).includes(x.hostKind as string)) return false;
+  if (!(BATTLE_EXECUTION_MODES as readonly string[]).includes(x.battleExecution as string)) return false;
+  if (!isArr(x.supportedCommands) || !x.supportedCommands.every(c => (PLUGIN_COMMAND_TYPES as readonly string[]).includes(c as string))) {
+    return false;
+  }
+  if (!isRec(x.readableFields)) return false;
+  for (const field of CAPABILITY_FIELDS) {
+    if (!(FIELD_READ_SOURCES as readonly string[]).includes(x.readableFields[field] as string)) return false;
+  }
+  return true;
+}
+
 export function isStaticDataMessage(x: unknown): x is StaticDataMessage {
   if (!isEnvelope(x) || x.kind !== 'static-data' || !isNum(x.seq) || !(x.inReplyTo === undefined || isStr(x.inReplyTo))) return false;
   const d = x.staticData;
   return isRec(d) && d.schema === 'static-data' && isStr(d.version)
+    && isHostCapabilities(d.capabilities)
     && isArr(d.recipes) && d.recipes.every(isWorkRecipe)
     && isArr(d.portalGraph) && d.portalGraph.every(isPortalNode)
     && isArr(d.skills) && d.skills.every(isStaticSkillSummary)
