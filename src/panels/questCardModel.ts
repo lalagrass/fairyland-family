@@ -1,3 +1,4 @@
+import { stepProgressLabel } from '../automation/questStep';
 import type { SceneSnapshot, SnapshotQuestEntry, SnapshotQuestObjective } from '../protocol/index';
 
 /**
@@ -76,6 +77,8 @@ export interface QuestCardModel {
   go: QuestCardGo | null;
   /** 這張卡片有沒有任何欄位顯示「未知」。 */
   hasUnknown: boolean;
+  /** F29：卡在哪、為什麼（宿主的擋下原因、等待時間、自動推進停下的原因）；沒有就是 null。 */
+  note: string | null;
 }
 
 export interface QuestCardContext {
@@ -92,6 +95,8 @@ export interface QuestCardContext {
   pendingAssigns?: readonly { questId: number; characterId: string }[];
   /** F8／F9c：各角色背景派工通道目前推進中的任務（選填）。 */
   lanes?: readonly { characterId: string; active: boolean; questId: number | null }[];
+  /** F29：自動推進停下或等待中的任務與原因。 */
+  problems?: readonly { questId: number; text: string }[];
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
@@ -160,7 +165,8 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): Qu
     progress: objectiveProgress(o),
     met: o.met === true,
   }));
-  const next = q.status === 'IN_PROGRESS' ? nextObjective(q) : undefined;
+  const step = q.status === 'IN_PROGRESS' ? q.step : undefined;
+  const next = q.status === 'IN_PROGRESS' && !step ? nextObjective(q) : undefined;
 
   let goal: string;
   let location: string;
@@ -168,6 +174,14 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): Qu
   if (q.status === 'COMPLETED') {
     goal = '已完成';
     location = '—';
+  } else if (step) {
+    goal = textOrUnknown(step.description);
+    if (step.type === 'CHOOSE_OPTION' && step.choices?.length) goal = `${goal}（${step.choices.map((c, i) => `${i + 1}. ${c}`).join('／')}）`;
+    const mapName = mapNameFrom(ctx, step.mapId);
+    const npcName = isText(step.npcName) ? step.npcName : null;
+    location = [npcName, mapName].filter(isText).join('｜') || UNKNOWN_TEXT;
+    if (npcName && (!step.mapId || step.mapId === ctx.snapshot?.mapId)) go = { kind: 'NPC', target: npcName, name: npcName };
+    else if (isText(step.mapId)) go = { kind: 'MAP', target: step.mapId, name: mapName ?? step.mapId };
   } else if (next) {
     goal = textOrUnknown(next.description);
     const hint = next.targetMaps?.find(h => isText(h.mapId));
@@ -189,7 +203,16 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): Qu
 
   const total = objectives.length;
   const metCount = objectives.filter(o => o.met).length;
-  const progress = total === 0 ? (q.status === 'COMPLETED' ? '完成' : UNKNOWN_TEXT) : `${metCount}/${total} 項目標`;
+  const progress = step
+    ? stepProgressLabel(step)
+    : total === 0
+      ? q.status === 'COMPLETED' ? '完成' : q.status === 'AVAILABLE' ? '尚未接取' : q.status === 'READY' ? '可回報' : UNKNOWN_TEXT
+      : `${metCount}/${total} 項目標`;
+  const waitNote = step?.type === 'WAIT_GAME_TIME' && isNum(step.readyAtMs)
+    ? `等待遊戲時間，${new Date(step.readyAtMs).toLocaleTimeString('zh-TW', { hour12: false })} 後可繼續`
+    : null;
+  const blockedNote = q.status === 'AVAILABLE' && q.blocked ? `暫時不能接：${q.blocked.message}` : null;
+  const note = q.status === 'COMPLETED' ? null : ctx.problems?.find(p => p.questId === q.questId)?.text ?? blockedNote ?? waitNote;
 
   const model: QuestCardModel = {
     questId: q.questId,
@@ -208,6 +231,7 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): Qu
     owner: ownerOf(q, ctx),
     go,
     hasUnknown: false,
+    note,
   };
   model.hasUnknown = [model.title, model.giver, model.goal, model.location, model.progress, model.minLevel, model.rewardExp, model.rewardCoins]
     .concat(objectives.flatMap(o => [o.text, o.progress]))

@@ -35,6 +35,7 @@ const controller = new FamilyController(transport, {
     activeQuestId: controller.activeQuest(),
     pendingQuestAssign: controller.pendingQuestAssign(),
     pendingQuestAssigns: controller.pendingQuestAssigns(),
+    questProblems: controller.questProblems(),
     chain: controller.chainStatus(),
     charStrategies: controller.charStrategies(),
     appearances: controller.charAppearances(),

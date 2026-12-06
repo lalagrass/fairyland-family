@@ -1,4 +1,5 @@
-import type { SnapshotItem } from '../protocol/index';
+import type { SnapshotItem, SnapshotQuestStep, SnapshotQuestEntry } from '../protocol/index';
+import { stepWaitingUntil } from './questStep';
 
 /**
  * FM8 任務鏈的純函式。只吃宿主快照上的任務與地名，不寫死任務編號、座標或考據數值。
@@ -86,6 +87,10 @@ export interface ChainQuest {
   rewardCoins: number;
   /** v7：接任務 NPC 所在區域（宿主給的）。 */
   regionId?: string;
+  /** v10：進行中步驟任務的目前步驟。 */
+  step?: SnapshotQuestStep;
+  /** v10：目前被接取條件擋住。 */
+  blocked?: SnapshotQuestEntry['blocked'];
 }
 
 export interface ChainObjective {
@@ -144,7 +149,7 @@ export function orderQuests<T extends { questId: number; minLevel: number; prere
 
 export type NextQuestResult<T> =
   | { kind: 'QUEST'; quest: T }
-  | { kind: 'LEVEL_LOCKED'; blocked: T[] }
+  | { kind: 'LEVEL_LOCKED'; blocked: T[]; waiting: T[] }
   | { kind: 'DONE' };
 
 function prereqsMet(q: { prerequisites?: number[] }, done: Set<number>): boolean {
@@ -152,19 +157,26 @@ function prereqsMet(q: { prerequisites?: number[] }, done: Set<number>): boolean
 }
 
 /**
- * 下一個該做的任務。進行中／可回報優先，其次是等級夠且前置已完成的可接任務。
- * 剩下的若只是等級或前置還不到，交給新手循環，不算卡住。
+ * 下一個該做的任務。進行中／可回報優先，其次是沒被宿主擋下、等級夠且前置已完成的可接任務。
+ * 剩下的若只是接取條件還不到（`blocked`）或在等遊戲時間（`waiting`），交給新手循環，不算卡住。
  */
-export function selectNextQuest<T extends ChainQuest>(quests: readonly T[], level: number): NextQuestResult<T> {
+export function selectNextQuest<T extends ChainQuest>(quests: readonly T[], level: number, now = 0): NextQuestResult<T> {
   const ordered = orderQuests(quests);
   const done = new Set(ordered.filter(q => q.status === 'COMPLETED').map(q => q.questId));
-  const active = ordered.find(q => (q.status === 'IN_PROGRESS' || q.status === 'READY') && prereqsMet(q, done));
+  const waiting = ordered.filter(q => q.status === 'IN_PROGRESS' && stepWaitingUntil(q.step, now) !== null);
+  const active = ordered.find(q => (q.status === 'IN_PROGRESS' || q.status === 'READY') && prereqsMet(q, done) && !waiting.includes(q));
   if (active) return { kind: 'QUEST', quest: active };
-  const available = ordered.find(q => q.status === 'AVAILABLE' && prereqsMet(q, done) && level >= q.minLevel);
+  const open = (q: T) => prereqsMet(q, done) && level >= q.minLevel && !q.blocked;
+  const available = ordered.find(q => q.status === 'AVAILABLE' && open(q));
   if (available) return { kind: 'QUEST', quest: available };
-  const blocked = ordered.filter(q => q.status !== 'COMPLETED' && (!prereqsMet(q, done) || level < q.minLevel));
-  if (blocked.length > 0) return { kind: 'LEVEL_LOCKED', blocked };
+  const blocked = ordered.filter(q => q.status !== 'COMPLETED' && !waiting.includes(q) && !open(q));
+  if (blocked.length > 0 || waiting.length > 0) return { kind: 'LEVEL_LOCKED', blocked, waiting };
   return { kind: 'DONE' };
+}
+
+/** 擋下的任務裡有沒有練功能解的（等級或名聲）。 */
+export function needsTraining(blocked: readonly ChainQuest[], level: number): boolean {
+  return blocked.some(q => q.blocked?.reason === 'MIN_LEVEL' || q.blocked?.reason === 'MIN_REPUTATION' || level < q.minLevel);
 }
 
 export interface PlanContext {

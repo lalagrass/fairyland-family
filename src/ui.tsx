@@ -85,6 +85,7 @@ export interface UiAux {
   /** F9c：已派給非視角角色、等背景快照的任務。 */
   pendingQuestAssign?: { questId: number; characterId: string } | null;
   pendingQuestAssigns?: Array<{ questId: number; characterId: string }>;
+  questProblems?: Array<{ questId: number; text: string }>;
   charStrategies?: Record<string, CharacterStrategyConfig>;
   appearances?: Record<string, string>;
   viewModes?: Record<string, ViewMode>;
@@ -622,8 +623,9 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
       pendingAssign: aux.pendingQuestAssign ?? null,
       pendingAssigns: aux.pendingQuestAssigns,
       lanes: aux.lanes,
+      problems: aux.questProblems,
     });
-  }, [snap, questMembers, state.characterId, aux.activeQuestId, aux.pendingQuestAssign, aux.pendingQuestAssigns, aux.lanes]);
+  }, [snap, questMembers, state.characterId, aux.activeQuestId, aux.pendingQuestAssign, aux.pendingQuestAssigns, aux.lanes, aux.questProblems]);
 
   const menuSections = useMemo(() => {
     if (!snap) return [];
