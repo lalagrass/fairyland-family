@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ f6ab414dd2f873b402f4bcea324b7377e92a3e3c
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ f3a02298653db63fa48049d4fee5427a15249127
 /**
  * FX1：fairyland（純淨宿主）與 fairyland-family（智慧外掛）之間的外掛協定型別。
  *
@@ -24,10 +24,13 @@
  *   阻擋 bitset）。省略表示這張圖沒有碰撞格。舊版外掛不認得這個欄位，所以升版；沒帶 `terrain` 的快照仍然合法。
  * - 版本 9（FX20，fairyland#291）：快照角色與家族成員帶 `bodyState`（身體狀態名稱與藥性數值）。藥性規則還沒
  *   觀測到時是 `UNAVAILABLE`、數值與名稱都是 null。
+ * - 版本 11（UA1，fairyland#319）：`StaticDataPayload` 新增必填 `capabilities: HostCapabilities`（`hostKind`、
+ *   `supportedCommands`、`readableFields`、`battleExecution`），並允許未驗證的 `level`/`gold`/`satiety` 回 `null`
+ *   而非以 `0` 假冒真實數值。
  */
 
 /** 協定版本。欄位語意不相容地改變時才遞增。 */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 
 /** BroadcastChannel 名稱；遊戲與外掛兩個分頁必須同源才收得到。 */
 export const PLUGIN_CHANNEL_NAME = 'fairyland.plugin';
@@ -237,12 +240,12 @@ export interface SnapshotBodyState {
 
 export interface SnapshotCharacter {
   name: string | null;
-  level: number;
+  level: number | null;
   hp: number | null;
   maxHp: number | null;
   mp: number | null;
   maxMp: number | null;
-  gold: number;
+  gold: number | null;
   x: number;
   y: number;
   dir: number;
@@ -434,7 +437,7 @@ export interface StaticRegion {
 export interface SnapshotFamilyMember {
   characterId: string;
   name: string | null;
-  level: number;
+  level: number | null;
   mapId: string;
   mapName: string | null;
   /** v7：所在區域；null＝這張地圖不在宿主的區域清單裡。 */
@@ -447,8 +450,8 @@ export interface SnapshotFamilyMember {
   tint?: SnapshotRampTint;
   action?: CharacterVisualAction;
   movePath?: SnapshotMovePath | null;
-  gold: number;
-  satiety: number;
+  gold: number | null;
+  satiety: number | null;
   bodyState?: SnapshotBodyState;
   inventoryCount: number;
   inventoryCap: number;
@@ -765,10 +768,34 @@ export interface StaticSkillSummary {
   reqLevel?: number;
 }
 
-/** FX15／B9：連線時送一次的靜態資料（配方、地圖與傳送點鄰接、技能表、FX12 素材約定）。 */
+export const HOST_KINDS = ['web', 'wine'] as const;
+export type HostKind = (typeof HOST_KINDS)[number];
+
+export const CAPABILITY_FIELDS = [
+  'mapId', 'coord', 'hpMp', 'level', 'gold', 'inventory',
+  'dialogOpen', 'dialogOptions', 'questFlags', 'bodyState', 'satiety', 'pet',
+] as const;
+export type CapabilityField = (typeof CAPABILITY_FIELDS)[number];
+
+export const FIELD_READ_SOURCES = ['VERIFIED', 'OCR', 'UNAVAILABLE'] as const;
+export type FieldReadSource = (typeof FIELD_READ_SOURCES)[number];
+
+export const BATTLE_EXECUTION_MODES = ['turn_by_turn', 'bridge_loop'] as const;
+export type BattleExecutionMode = (typeof BATTLE_EXECUTION_MODES)[number];
+
+/** v11（UA1）：宿主在連線時宣告自身種類、已實作指令與各欄位可得性。 */
+export interface HostCapabilities {
+  hostKind: HostKind;
+  supportedCommands: PluginCommandType[];
+  readableFields: Record<CapabilityField, FieldReadSource>;
+  battleExecution: BattleExecutionMode;
+}
+
+/** FX15／B9／UA1：連線時送一次的靜態資料（配方、地圖與傳送點鄰接、技能表、FX12 素材約定、宿主能力）。 */
 export interface StaticDataPayload {
   schema: 'static-data';
   version: string;
+  capabilities: HostCapabilities;
   recipes: SnapshotWorkRecipe[];
   portalGraph: SnapshotPortalNode[];
   skills: StaticSkillSummary[];

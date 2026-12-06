@@ -676,7 +676,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
     const diffs: string[] = [];
     const ev = state.eventMirror;
     if (ev.mapId && ev.mapId !== snap.mapId) diffs.push(`地圖(${snap.mapId}≠${ev.mapId})`);
-    if (ev.gold !== null && ev.gold !== c.gold) diffs.push(`金錢(${c.gold}≠${ev.gold})`);
+    if (ev.gold !== null && c.gold !== null && ev.gold !== c.gold) diffs.push(`金錢(${c.gold}≠${ev.gold})`);
     if (ev.inventoryCount !== null && ev.inventoryCount !== snapInv) diffs.push(`背包(${snapInv}≠${ev.inventoryCount})`);
     return {
       snapInv,
@@ -856,11 +856,17 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
     c.ruleset === 'revamp' && c.weaponFamily || (!c.className && c.weaponFamily)
       ? { label: '武器', testid: 'mastery', value: `${c.weaponFamily} Lv.${c.familyLevel ?? 1}｜連擊 Lv.${c.comboLevel ?? 1}` }
       : { label: '職業', testid: c.className ? 'class-name' : undefined, value: c.className ?? '—' },
-    { label: '金錢', testid: 'gold', value: String(c.gold) },
+    { label: '金錢', testid: 'gold', value: c.gold === null ? '—' : String(c.gold) },
     { label: '區域', testid: 'region', data: { 'data-region-id': snap?.region?.regionId ?? '' }, value: regionLabel(snap?.region) },
     { label: '地圖', testid: 'f10-map', value: sceneTitle },
     { label: '位置', testid: 'pos', value: `(${c.x}, ${c.y})` },
-    { label: '飽食', testid: 'satiety', value: `${c.satiety ?? 100}/${c.maxSatiety ?? 100}` },
+    {
+      label: '飽食',
+      testid: 'satiety',
+      value: (c.satiety == null && state.capabilities?.readableFields.satiety === 'UNAVAILABLE')
+        ? '—'
+        : `${c.satiety ?? 100}/${c.maxSatiety ?? 100}`,
+    },
     { label: '背包', testid: 'bag-cap', value: `${invUsed}/${c.inventoryCap ?? 40}` },
     { label: '派工', testid: 'f10-dispatch', value: viewedDispatch?.text || '閒置' },
     { label: '狀態', value: c.inBattle ? '戰鬥中' : '探索中' },
@@ -1224,11 +1230,11 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                     </button>
                     <div className="char member-detail" data-character-id={m.characterId} hidden={!open}>
                       <span className={`pill ${isActive ? 'ok' : ''}`}>{isActive ? '視角中' : '待機中'}</span>
-                      <span>{`${name} Lv.${m.level}`}</span>
+                      <span>{`${name} Lv.${m.level ?? '—'}`}</span>
                       <span>{`${m.mapName ?? m.mapId}`}</span>
                       <span data-testid="member-region" data-region-id={m.region?.regionId ?? ''}>{`區域 ${regionLabel(m.region)}`}</span>
-                      <span>{`金 ${m.gold}`}</span>
-                      <span>{`體 ${m.satiety}`}</span>
+                      <span>{`金 ${m.gold ?? '—'}`}</span>
+                      <span>{`體 ${m.satiety ?? '—'}`}</span>
                       <span>{`袋 ${m.inventoryCount}/${m.inventoryCap}`}</span>
                       {qText && <span className="muted">{qText}</span>}
                       <select
@@ -2087,7 +2093,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               ) : (
                 <div className="char">
                   <span data-testid="compare-snapshot">
-                    {`快照：${snap.mapId} (${c.x},${c.y}) 金${c.gold} 袋${compareInfo.snapInv}/${c.inventoryCap ?? 40} 體${c.satiety ?? 100}`}
+                    {`快照：${snap.mapId} (${c.x},${c.y}) 金${c.gold ?? '—'} 袋${compareInfo.snapInv}/${c.inventoryCap ?? 40} 體${c.satiety ?? '—'}`}
                   </span>
                   <span data-testid="compare-events">
                     {`事件：${state.eventMirror.mapId ?? '?'} (${state.eventMirror.x ?? '?'},${state.eventMirror.y ?? '?'}) 金${state.eventMirror.gold ?? '?'} 袋${state.eventMirror.inventoryCount ?? '?'}`}

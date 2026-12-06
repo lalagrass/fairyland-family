@@ -56,7 +56,7 @@ const customGoldModule: BehaviorModule = {
   isActive: () => false,
   getSummary: () => '金錢監控中',
   onMessage(msg, ctx) {
-    if (msg.kind === 'snapshot' && msg.snapshot.character.gold >= 500) {
+    if (msg.kind === 'snapshot' && msg.snapshot.character.gold !== null && msg.snapshot.character.gold >= 500) {
       goldAlertTriggered = true;
       ctx.log('範例模組偵測到金錢達標，可回村採購');
     }

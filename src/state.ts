@@ -12,6 +12,7 @@ import {
   type BattleEnemyState,
   type BattleTimelineItem,
   type DialogOption,
+  type HostCapabilities,
   type PluginCommand,
   type SceneSnapshot,
   type SnapshotBattleUnitSummary,
@@ -47,6 +48,8 @@ export interface FamilyState {
   snapshotAt: number | null;
   /** FX15：連線時領取一次的靜態資料（配方、傳送圖、技能、素材清單）。 */
   staticData: StaticDataPayload | null;
+  /** v11（UA1）：宿主能力宣告（Web／官方客戶端）。 */
+  capabilities: HostCapabilities | null;
   /** FX16：宿主是否處於 ?clock=1 無畫面時鐘模式。 */
   clockOnly: boolean;
   character: SnapshotCharacter | null;
@@ -99,7 +102,7 @@ const LOG_CAP = 300;
 export function initialState(): FamilyState {
   return {
     lastHeartbeatAt: null, sessionId: null, stoppedSessionId: null, phase: null, characterId: null, location: null,
-    snapshot: null, snapshotAt: null, staticData: null, clockOnly: false, character: null, dialog: null, shop: null, battle: null, battleResult: null, inventory: [],
+    snapshot: null, snapshotAt: null, staticData: null, capabilities: null, clockOnly: false, character: null, dialog: null, shop: null, battle: null, battleResult: null, inventory: [],
     members: [], activeCharacterId: null, warehouse: null,
     eventMirror: { mapId: null, mapName: null, gold: null, x: null, y: null, inventoryCount: null },
     pending: {}, inflight: {}, log: [], logSeq: 0,
@@ -207,7 +210,7 @@ export function applyMessage(s: FamilyState, raw: unknown, now: number): FamilyS
     return next;
   }
   if (isStaticDataMessage(raw)) {
-    const next = { ...s, staticData: raw.staticData };
+    const next = { ...s, staticData: raw.staticData, capabilities: raw.staticData.capabilities };
     return addLog(
       next,
       '快照',

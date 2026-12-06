@@ -12,7 +12,7 @@ export interface StatRow {
 export function CharacterStats(props: { character: SnapshotCharacter; rows: StatRow[]; devMode?: boolean }) {
   const c = props.character;
   const rows: StatRow[] = [
-    { label: '等級', value: String(c.level) },
+    { label: '等級', testid: 'level', value: c.level === null ? '—' : String(c.level) },
     { label: 'HP', value: `${c.hp ?? '—'}/${c.maxHp ?? '—'}` },
     { label: 'MP', value: `${c.mp ?? '—'}/${c.maxMp ?? '—'}` },
     ...props.rows,

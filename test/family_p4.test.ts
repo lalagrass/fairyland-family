@@ -73,7 +73,7 @@ function makeP4Snapshot(activeId: 'char_1' | 'char_2' | 'char_3' = 'char_1'): Sc
       gold: active.gold,
       x: active.x,
       y: active.y,
-      satiety: active.satiety,
+      satiety: active.satiety ?? undefined,
       maxSatiety: 100,
       inventoryCount: active.inventoryCount,
       inventoryCap: active.inventoryCap,
@@ -237,7 +237,7 @@ suite('P4 controller: background member WorkQueue & SWITCH_VIEW_CHARACTER');
         if (idx >= 0) m.inventory[idx] = { ...m.inventory[idx], count: m.inventory[idx].count + 1 };
         else m.inventory.push({ itemId: 10234, name: '青銅礦', count: 1 });
         m.inventoryCount += 1;
-        m.satiety = Math.max(0, m.satiety - 1);
+        m.satiety = Math.max(0, (m.satiety ?? 0) - 1);
         sendEv(cmd.characterId, { type: 'INVENTORY_CHANGED', changes: [{ itemId: 10234, delta: 1, count: m.inventory.find(it => it.itemId === 10234)!.count }] });
         sendEv(cmd.characterId, { type: 'COMMAND_COMPLETED', commandId: cmd.commandId, outcome: 'DONE', code: 'DONE' });
         return;

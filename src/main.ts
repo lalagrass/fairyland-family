@@ -2,7 +2,9 @@ import '@radix-ui/themes/styles.css';
 import './style.css';
 import { FamilyController } from './controller';
 import { BroadcastTransport } from './transport/broadcast';
+import { WineTransport } from './transport/wine';
 import type { Transport } from './transport/types';
+import { DEFAULT_BRIDGE_URL } from './wine/wineBridgeClient';
 import { mountUi } from './ui';
 import type { ReplayFixture } from './transport/replay';
 
@@ -16,6 +18,10 @@ async function createTransport(): Promise<{ transport: Transport; mode: string }
     ]);
     const speed = Number(q.get('speed') || '1');
     return { transport: new ReplayTransport(fixture.default as unknown as ReplayFixture, { speed, loop: q.get('loop') === '1' }), mode: `回放模式 ×${speed}` };
+  }
+  if (q.get('host') === 'wine' || q.get('transport') === 'wine') {
+    const baseUrl = q.get('bridge') || DEFAULT_BRIDGE_URL;
+    return { transport: new WineTransport({ baseUrl }), mode: '連線官方客戶端' };
   }
   return { transport: new BroadcastTransport(), mode: '連線 fairyland 分頁' };
 }
