@@ -72,6 +72,11 @@ export function buildWalkToBody(input: { mapId: string; targetX: number; targetY
   return { mapId, targetX: input.targetX, targetY: input.targetY };
 }
 
+/** UA2：將舊式 `{ mapId, targetX, targetY }` 收斂為統一協定 `WALK_TO` 指令。 */
+export function toPluginWalkCommand(cmd: WalkToCommand): { type: 'WALK_TO'; mapId: string; x: number; y: number } {
+  return { type: 'WALK_TO', mapId: cmd.mapId, x: cmd.targetX, y: cmd.targetY };
+}
+
 /** 把地圖畫面上的點換算成宿主像素。寬高缺一或點在畫面外就回 null，不補預設地圖。 */
 export function clickToWorld(input: {
   clickX: number;
