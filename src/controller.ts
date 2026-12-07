@@ -17,6 +17,8 @@ import { ExampleRestMonitorModule } from './automation/modules/exampleRestModule
 import { QuestChainModule } from './automation/modules/questChainModule';
 import { QuestBehaviorModule } from './automation/modules/questModule';
 import { stepProgressLabel } from './automation/questStep';
+import { DEFAULT_BATTLE_POLICY } from './automation/battlePolicy';
+import { buildBridgeBattlePolicyCommand, hostSupportsCommand, isBridgeLoopHost } from './automation/bridgeBattlePolicy';
 import { AutomationRegistry } from './automation/registry';
 import {
   CharacterStrategyStore,
@@ -806,6 +808,7 @@ export class FamilyController {
     if (isPluginMessage(raw)) {
       if (isStaticDataMessage(raw)) {
         this.directory.learnPortalGraph(raw.staticData.portalGraph);
+        this.syncBridgeBattlePolicy();
       }
       if (raw.kind === 'snapshot') {
         this.directory.learn(raw.snapshot, this.state.staticData?.portalGraph);
@@ -1073,6 +1076,9 @@ export class FamilyController {
       if (action.patch.battleStrategy && action.characterId === (this.state.characterId ?? this.state.activeCharacterId)) {
         this.battler.setStrategy(updated.battleStrategy);
       }
+      if ((action.patch.battleStrategy || action.patch.battlePolicy) && action.characterId === (this.state.characterId ?? this.state.activeCharacterId)) {
+        this.syncBridgeBattlePolicy(action.characterId);
+      }
       this.state = addLog(this.state, '系統', action.label, this.now());
       this.emit();
       return null;
@@ -1154,8 +1160,24 @@ export class FamilyController {
       }
     }
     const res = this.automation.dispatchAction(action, this.moduleContext());
+    if (action.kind === 'STRATEGY' && !res.error) {
+      this.syncBridgeBattlePolicy(this.state.characterId ?? this.state.activeCharacterId);
+    }
     if (res.handled) return res.error;
     return null;
+  }
+
+  /** UA2（fairyland#320）：當宿主採用 `bridge_loop` 且支援 `GAME_COMMAND` 時，下發 F24 戰鬥策略至橋接。 */
+  private syncBridgeBattlePolicy(characterId?: string | null): void {
+    const caps = this.state.capabilities;
+    if (!isBridgeLoopHost(caps) || !hostSupportsCommand(caps, 'GAME_COMMAND')) return;
+    const cid = characterId ?? this.state.characterId ?? this.state.activeCharacterId;
+    const cfg = this.strategyStore.get(cid);
+    this.send(
+      buildBridgeBattlePolicyCommand(this.battler.getStrategy(), cfg.battlePolicy ?? DEFAULT_BATTLE_POLICY),
+      '同步戰鬥策略至本機橋接',
+      'DONE',
+    );
   }
 
   /** 自由輸入：解析成與選單相同的動作再執行；解析失敗回傳錯誤文字（不送出）。 */

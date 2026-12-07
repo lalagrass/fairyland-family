@@ -3,6 +3,7 @@ import {
   type PluginCommand, type PluginMessage, type SceneSnapshot, type SnapshotNpc, type SnapshotPortalNode, type SnapshotPortalEdge,
 } from './protocol/index';
 import type { Directory } from './directory';
+import { hostSupportsCommand } from './automation/bridgeBattlePolicy';
 import { describeSkipped, planPortalRoute, type SkippedPortal } from './portalRoute';
 import type { FamilyState } from './state';
 
@@ -82,6 +83,11 @@ export class AutoNavigator {
   /** 開始導航；選填的擁有者僅能取消自己啟動的這一趟。 */
   go(goal: NavGoal, owner?: object): string | null {
     this.cancelInternal(false);
+    if (!hostSupportsCommand(this.host.state().capabilities, 'WALK_TO')) {
+      const msg = '目前宿主尚未支援 WALK_TO 導航指令';
+      this.fail(msg);
+      return msg;
+    }
     this.owner = owner;
     this.awaitFrom = null;
     this.blocked.clear();

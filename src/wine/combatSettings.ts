@@ -3,6 +3,8 @@
  * 只有使用者輸入的熱鍵、門檻與怪物編號；預設值是橋接工具自己的操作參數，不是遊戲數值。
  */
 import { isQuickKey, type WineQuickKey } from './quickKeys';
+import type { BattlePolicy } from '../automation/battlePolicy';
+import type { BattleStrategy } from '../battler';
 
 export type WineBattleMode = 'attack' | 'first_defend' | 'buff_every' | 'skill_train' | 'capture';
 export type WineMonsterAction = 'defend' | 'flee';
@@ -252,3 +254,36 @@ export function combatStatusLines(status: object | null | undefined): string[] {
 export const UPKEEP_STEP_LABELS: Record<string, string> = {
   rebeast: '重新獸化', pet_heal: '寵物回春', transfer: '轉換補血', detox: '解毒', pray: '祈禱', food: '食物',
 };
+
+/** UA2：將 F24 統一戰鬥策略轉為相容的 Wine 戰鬥欄位補丁（保留既有用戶選鍵）。 */
+export function wineCombatPatchFromBattlePolicy(
+  strategy: BattleStrategy,
+  policy: BattlePolicy,
+  current: WineCombatConfig = {},
+): WineCombatConfig {
+  const patch: WineCombatConfig = {};
+  if (strategy === 'DEFEND') {
+    patch.battleMode = 'first_defend';
+  } else if (strategy === 'BUFF_ROTATION') {
+    if (current.buffHotkey) {
+      patch.battleMode = 'buff_every';
+      patch.buffEveryTurns = Math.max(1, Math.min(99, policy.rotation.everyRounds || 1));
+    } else {
+      patch.battleMode = policy.rotation.openWithDefend ? 'first_defend' : 'attack';
+    }
+  } else if (strategy === 'SKILL_GRIND') {
+    patch.trainMpFloorPct = Math.max(0, Math.min(100, policy.grind.mpFloor));
+    if (current.trainHotkey) {
+      patch.battleMode = 'skill_train';
+      patch.trainMaxEnemies = Math.max(1, Math.min(10, current.trainMaxEnemies || 1));
+    } else {
+      patch.battleMode = 'attack';
+    }
+  } else if (strategy === 'CAPTURE_FILTER') {
+    patch.captureAtHp = Math.max(0, policy.capture.hpPct);
+    patch.battleMode = current.sealHotkey ? 'capture' : 'attack';
+  } else {
+    patch.battleMode = 'attack';
+  }
+  return patch;
+}

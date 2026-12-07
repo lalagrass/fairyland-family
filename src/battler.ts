@@ -1,5 +1,6 @@
 import { isCommandResultMessage, isEventMessage, type BattleActionSpec, type BattleEnemyState, type PluginCommand, type PluginMessage, type StaticSkillSummary } from './protocol/index';
 import { DEFAULT_BATTLE_POLICY, matchRule, type BattlePolicy } from './automation/battlePolicy';
+import { isBridgeLoopHost } from './automation/bridgeBattlePolicy';
 import type { SkillPolicy } from './automation/strategyStore';
 import type { FamilyState } from './state';
 
@@ -93,12 +94,14 @@ export class AutoBattler {
     try { this.storage?.setItem(KEY, s); } catch { /* 不影響功能 */ }
     this.host.log(`戰鬥策略：${strategyLabel(s)}`);
     this.host.onChange();
+    if (isBridgeLoopHost(this.host.state().capabilities)) return;
     // 切到自動時，若此刻正好輪到我方，立刻出手。
     const b = this.host.state().battle;
     if (s !== 'MANUAL' && b?.ready && b.round !== null) this.turn(b.battleId, b.round);
   }
 
   onMessage(m: PluginMessage): void {
+    if (isBridgeLoopHost(this.host.state().capabilities)) return;
     if (isEventMessage(m)) {
       const e = m.event;
       if (e.type === 'BATTLE_TURN_READY') this.turn(e.battleId, e.round);
