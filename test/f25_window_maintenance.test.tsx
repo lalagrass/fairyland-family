@@ -12,8 +12,6 @@ import {
   type WineBgConfig,
 } from '../src/wine/wineBridgeClient';
 import { MAINTENANCE_DEFAULTS, maintenanceProblem, parseMaintenanceStatus } from '../src/wine/maintenanceSettings';
-import { DEFAULT_GATHER_CONFIG, GatherLoopRunner, idleGatherState, stepGather, type GatherLoopConfig, type WorkObservation } from '../src/wine/gatherLoop';
-import { sanitizeGatherConfig } from '../src/panels/WineGatherPanel';
 import { WineTrainingPanel } from '../src/panels/WineTrainingPanel';
 import { assert, done, suite } from './helpers';
 
@@ -102,35 +100,13 @@ suite('F25 驗證與文字');
   assert(m?.step === 'mp' && m.potionDry?.mpMisses === 1 && parseMaintenanceStatus(null) === null, '解析 maintenance');
 }
 
-suite('F25 藥水耗盡自動補給（F17）');
-{
-  const cfg: GatherLoopConfig = {
-    ...DEFAULT_GATHER_CONFIG, activity: 'hunt', onPotionDry: 'resupply', maxMinutes: null,
-    home: { mapId: 'test-town', x: 3, y: 4 }, resupply: { potionItemId: 9001, potionMin: 0, potionTarget: 10, sellItemIds: [] },
-  };
-  const hunting = { ...idleGatherState(0), phase: 'hunting' as const, commandIssued: true, sawWorking: true };
-  const obs: WorkObservation = {
-    nowMs: 1000, connected: true, scene: 'map', nav: null, gather: null,
-    supply: { running: false, state: 'idle', completedCount: 0, potionCount: null, gold: null, bagUsed: null, bagCap: null, stopReason: null },
-    here: { mapId: 'test-field', x: 1, y: 2 }, trainingRunning: false, trainingStopReason: 'potion_dry_hp',
-  };
-  const go = stepGather(hunting, obs, cfg);
-  assert(go.state.phase === 'to_home' && go.state.origin?.mapId === 'test-field', '耗盡後回村');
-  assert(stepGather(hunting, obs, { ...cfg, onPotionDry: 'stop' }).state.stopReason === 'potion_dry_hp', '選停機就停');
-  assert(stepGather(hunting, { ...obs, supply: null }, cfg).state.phase === 'stopped', '沒有補給能力就停');
-  assert(stepGather(hunting, { ...obs, trainingStopReason: 'potion_dry_mp' }, cfg).state.phase === 'stopped', '補魔耗盡停機');
-  assert(stepGather({ ...hunting, dryResupplied: true }, obs, cfg).state.stopReason === 'potion_dry_hp', '每次循環最多一次');
-  assert(sanitizeGatherConfig({ onPotionDry: 'resupply' }).onPotionDry === 'resupply' && sanitizeGatherConfig({}).onPotionDry === 'stop', '設定保存');
-}
-
 suite('F25 面板');
 async function render(config: WineBgConfig, extra: Record<string, unknown> = {}) {
   const { client } = await connected(config, extra);
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
-  const runner = new GatherLoopRunner({} as never);
-  await act(async () => { root.render(<WineTrainingPanel client={client} active={false} gatherRunner={runner} />); });
+  await act(async () => { root.render(<WineTrainingPanel client={client} active={false} />); });
   const q = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement | null;
   const unmount = async () => { await act(async () => root.unmount()); host.remove(); };
   return { q, unmount };

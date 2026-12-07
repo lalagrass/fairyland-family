@@ -61,7 +61,6 @@ import { WorldMapPanel } from './panels/WorldMapPanel';
 import { WineTrainingPanel } from './panels/WineTrainingPanel';
 import { WinePathPanel } from './panels/WinePathPanel';
 import { WineRosterCard } from './panels/WineRosterCard';
-import { WineGatherPanel, createGatherRunner } from './panels/WineGatherPanel';
 import { WineBridgeClient, loadSavedWineBridgeSettings } from './wine/wineBridgeClient';
 import { pathMapFromSnapshot } from './wine/pathfinding';
 import { QuestCards } from './panels/QuestCards';
@@ -484,11 +483,6 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
     return wineClient.subscribe(setWineSnap);
   }, [wineClient]);
   const openWorkbench = (tab: WorkbenchTab) => { setWorkbenchTab(tab); setPage('character'); };
-  const gatherRunner = useMemo(() => {
-    let storage: Storage | null = null;
-    try { storage = typeof localStorage === 'undefined' ? null : localStorage; } catch { storage = null; }
-    return createGatherRunner(wineClient, storage);
-  }, [wineClient]);
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null);
   const [diagSlot, setDiagSlot] = useState<HTMLDivElement | null>(null);
   const [watchCharacterId, setWatchCharacterId] = useState<string | null>(null);
@@ -1418,7 +1412,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
             </Tabs.Content>
             <Tabs.Content value="wine" forceMount className="workbench-pane">
               <WineTrainingPanel client={wineClient} active={workbenchTab === 'wine' || page === 'settings'} autoConnect
-                gatherRunner={gatherRunner} cardSlot={cardSlot} diagSlot={diagSlot}
+                cardSlot={cardSlot} diagSlot={diagSlot}
                 onOpenSettings={() => setPage('settings')} scopeName={c?.name ?? viewedId}
                 stepExtras={{
                   battle: viewedId && <>
@@ -1684,17 +1678,6 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
               setDispatchErr('');
             }}
           />
-
-              <WineGatherPanel
-                client={wineClient}
-                active={workbenchTab === 'quests'}
-                runner={gatherRunner}
-                strategy={state.characterId && aux.charStrategies?.[state.characterId]
-                  ? { inventoryPolicy: aux.charStrategies[state.characterId]!.inventoryPolicy, bagFullPolicy: aux.charStrategies[state.characterId]!.bagFullPolicy }
-                  : null}
-                current={snap && snap.mapId && Number.isFinite(snap.character?.x) && Number.isFinite(snap.character?.y)
-                  ? { mapId: snap.mapId, x: snap.character.x, y: snap.character.y } : null}
-              />
             </Tabs.Content>
           </Tabs.Root>
 

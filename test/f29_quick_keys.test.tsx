@@ -11,7 +11,6 @@ import {
 } from '../src/wine/wineBridgeClient';
 import { MAINTENANCE_DEFAULTS } from '../src/wine/maintenanceSettings';
 import { QUICK_KEY_HINT, WINE_QUICK_KEYS, mapHealWithheld } from '../src/wine/quickKeys';
-import { GatherLoopRunner } from '../src/wine/gatherLoop';
 import { WineTrainingPanel } from '../src/panels/WineTrainingPanel';
 import { assert, done, suite } from './helpers';
 
@@ -84,7 +83,7 @@ async function render(config: WineBgConfig, extra: Record<string, unknown>) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
-  await act(async () => { root.render(<WineTrainingPanel client={client} active={false} gatherRunner={new GatherLoopRunner({} as never)} />); });
+  await act(async () => { root.render(<WineTrainingPanel client={client} active={false} />); });
   const q = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLSelectElement | null;
   return { q, unmount: async () => { await act(async () => root.unmount()); host.remove(); } };
 }

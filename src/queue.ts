@@ -64,7 +64,8 @@ export type QueueStopReason =
   | 'UNKNOWN_RECIPE'
   | 'USER_STOPPED'
   | 'SHOP_FAILED'
-  | 'NAV_FAILED';
+  | 'NAV_FAILED'
+  | 'UNSUPPORTED_HOST';
 
 export interface QueueStopConditions {
   stopOnBagFull: boolean;
@@ -127,6 +128,8 @@ function mapRejectToStop(code: string): QueueStopReason | null {
       return 'UNKNOWN_RECIPE';
     case 'TOO_FAR':
       return 'TOO_FAR';
+    case 'NOT_IMPLEMENTED':
+      return 'UNSUPPORTED_HOST';
     default:
       return null;
   }
@@ -160,6 +163,8 @@ export function stopReasonLabel(r: QueueStopReason): string {
       return 'SHOP_FAILED（購買工具失敗）';
     case 'NAV_FAILED':
       return 'NAV_FAILED（移動前往採集點失敗）';
+    case 'UNSUPPORTED_HOST':
+      return 'UNSUPPORTED_HOST（目前宿主尚未支援此工作指令）';
   }
 }
 
@@ -671,6 +676,10 @@ export class WorkQueue {
     if (this.checkStopConditions(st)) return;
 
     if (job.kind === 'CRAFT') {
+      if (st.capabilities && !st.capabilities.supportedCommands.includes('WORK_ONCE')) {
+        this.stop('UNSUPPORTED_HOST', '目前宿主尚未支援 WORK_ONCE 製作指令');
+        return;
+      }
       if (tgt.isViewed && st.shop) {
         this.sendPending({ type: 'CHOOSE_DIALOG_OPTION', optionId: 'CLOSE_SHOP' }, '關閉商店', 'CLOSE_SHOP');
         return;
@@ -837,6 +846,10 @@ export class WorkQueue {
     this.text = this.describeActive();
     this.persist();
     this.host.onChange();
+    if (st.capabilities && !st.capabilities.supportedCommands.includes('WORK_ONCE')) {
+      this.stop('UNSUPPORTED_HOST', '目前宿主尚未支援 WORK_ONCE 採集指令');
+      return;
+    }
     this.sendPending(
       {
         type: 'WORK_ONCE',
@@ -849,6 +862,10 @@ export class WorkQueue {
   }
 
   private stepBuyTool(token: number, st: FamilyState, snap: SceneSnapshot, toolId: number, toolName: string): void {
+    if (st.capabilities && !st.capabilities.supportedCommands.includes('BUY_ITEM')) {
+      this.stop('MISSING_TOOL', `缺少工具【${toolName}】(#${toolId})，且目前宿主尚未支援 BUY_ITEM 自動購買`);
+      return;
+    }
     this.phase = 'WAITING_TOOL_BUY';
     this.text = `自動補買工具：${toolName} (#${toolId})`;
     this.persist();
