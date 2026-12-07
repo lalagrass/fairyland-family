@@ -1,7 +1,5 @@
 /** W-FamilyUI (#149): Loopback-only HTTP + WebSocket client for Wine background training bridge. */
 import { adaptQuickKeys, isQuickKey, type WineQuickKey } from './quickKeys';
-import { parseGatherStatus, type WineGatherStatus } from './gatherLoop';
-import { parseSupplyStatus, type ResupplyPlan, type WineSupplyStatus } from './resupplyLoop';
 import type { WineMemscanStatus } from './memscan';
 import type { StageRect, WineQuestRecordStatus } from './questRecord';
 import type { WineQuestRunPlan, WineQuestRunRequest, WineQuestRunStatus } from './questRun';
@@ -12,6 +10,67 @@ import { UPKEEP_STEP_LABELS, pickCombatConfig, stripUnsupportedCombat, type Wine
 import { parseNavStatus, type WalkToCommand, type WineNavStatus } from './pathfinding';
 
 export type { WalkToCommand, WineNavStatus, WineQuickKey };
+
+/** 橋接 `/status` 的 `gather` 欄位（WB1 診斷讀取；採集流程已在 UA4 收斂回 WorkQueue）。 */
+export interface WineGatherStatus {
+  running: boolean;
+  state: string;
+  completedCount: number | null;
+  bagUsed: number | null;
+  bagCap: number | null;
+  lastDurationMs: number | null;
+  stopReason: string | null;
+}
+
+/** 橋接 `/status` 的 `supply` 欄位（WB1 診斷讀取；商店補給流程已在 UA4 收斂回 WorkQueue）。 */
+export interface WineSupplyStatus {
+  running: boolean;
+  state: string;
+  completedCount: number | null;
+  potionCount: number | null;
+  gold: number | null;
+  bagUsed: number | null;
+  bagCap: number | null;
+  stopReason: string | null;
+}
+
+export interface ResupplyPlan {
+  buy: Array<{ itemId: number; targetCount: number }>;
+  sellItemIds: number[];
+}
+
+const optFiniteNum = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+export function parseGatherStatus(raw: unknown): WineGatherStatus | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.state !== 'string' && typeof row.running !== 'boolean') return null;
+  return {
+    running: row.running === true,
+    state: typeof row.state === 'string' ? row.state : 'idle',
+    completedCount: optFiniteNum(row.completedCount),
+    bagUsed: optFiniteNum(row.bagUsed),
+    bagCap: optFiniteNum(row.bagCap),
+    lastDurationMs: optFiniteNum(row.lastDurationMs),
+    stopReason: typeof row.stopReason === 'string' && row.stopReason ? row.stopReason : null,
+  };
+}
+
+export function parseSupplyStatus(raw: unknown): WineSupplyStatus | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.state !== 'string' && typeof row.running !== 'boolean') return null;
+  return {
+    running: row.running === true,
+    state: typeof row.state === 'string' ? row.state : 'idle',
+    completedCount: optFiniteNum(row.completedCount),
+    potionCount: optFiniteNum(row.potionCount),
+    gold: optFiniteNum(row.gold),
+    bagUsed: optFiniteNum(row.bagUsed),
+    bagCap: optFiniteNum(row.bagCap),
+    stopReason: typeof row.stopReason === 'string' && row.stopReason ? row.stopReason : null,
+  };
+}
 
 export type WineHotkey = WineQuickKey;
 export type WinePreferredAction = 'skill' | 'attack';

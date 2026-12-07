@@ -7,6 +7,27 @@ import { isQuickKey, type WineQuickKey } from './quickKeys';
 import type { WineBgConfig } from './wineBridgeClient';
 
 export type WineEncounterTrigger = 'patrol' | 'summon_hotkey';
+export type PotionDryAction = 'stop' | 'resupply';
+
+const POTION_DRY_STORAGE_KEY = 'fairyland_family:wine_potion_dry_action:v1';
+
+export function loadPotionDryAction(storage?: Pick<Storage, 'getItem'> | null): PotionDryAction {
+  try {
+    const target = storage ?? (typeof localStorage === 'undefined' ? null : localStorage);
+    return target?.getItem(POTION_DRY_STORAGE_KEY) === 'resupply' ? 'resupply' : 'stop';
+  } catch {
+    return 'stop';
+  }
+}
+
+export function savePotionDryAction(action: PotionDryAction, storage?: Pick<Storage, 'setItem'> | null): void {
+  try {
+    const target = storage ?? (typeof localStorage === 'undefined' ? null : localStorage);
+    target?.setItem(POTION_DRY_STORAGE_KEY, action === 'resupply' ? 'resupply' : 'stop');
+  } catch {
+    /* 儲存失敗時保留記憶體狀態 */
+  }
+}
 
 export interface WineMaintenanceConfig {
   turnPacingAt?: number;

@@ -12,7 +12,6 @@ import { WineCombatSettings, WineCombatStatus } from './WineCombatSettings';
 import { combatProblem } from '../wine/combatSettings';
 import { WineMaintenanceSettings, WineMaintenanceStatusLine } from './WineMaintenanceSettings';
 import { MAINTENANCE_STEP_LABELS, bridgeSupportsMaintenance, maintenanceProblem } from '../wine/maintenanceSettings';
-import type { GatherLoopRunner } from '../wine/gatherLoop';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -145,7 +144,6 @@ export function WineTrainingPanel({
   client,
   active,
   autoConnect = false,
-  gatherRunner,
   cardSlot,
   diagSlot,
   stepExtras,
@@ -160,8 +158,6 @@ export function WineTrainingPanel({
   stepExtras?: Partial<Record<TrainingStepId, React.ReactNode>>;
   scopeName?: string | null;
   onOpenSettings?: () => void;
-  /** F25：藥水耗盡後的自動補給由採集／補給循環執行。 */
-  gatherRunner?: GatherLoopRunner;
   client: WineBridgeClient;
   active: boolean;
   /** 開著面板會自動連線並每 3 秒重試，免去手動按「連線橋接」。以前連線成功過（本機有存設定）就直接連；第一次先靜默探測 127.0.0.1:4182，橋接有回應才連。 */
@@ -727,7 +723,7 @@ export function WineTrainingPanel({
                 />
               </label>
             </div>
-            <WineMaintenanceSettings section="encounter" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineMaintenanceSettings section="encounter" draft={draft} patch={patchDraft} status={connected ? st : null} />
             <div className="wine-window-row">
               <label>
                 目標視窗標題（選填）
@@ -798,7 +794,7 @@ export function WineTrainingPanel({
                 </select>
               </label>
             </div>
-            <WineMaintenanceSettings section="pacing" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineMaintenanceSettings section="pacing" draft={draft} patch={patchDraft} status={connected ? st : null} />
             <WineCombatSettings section="battle" draft={draft} patch={patchDraft} status={connected ? st : null} />
             {stepExtras?.battle && (
               <>
@@ -865,7 +861,7 @@ export function WineTrainingPanel({
             {needsQuickKeyHint(draft, bridgeSupportsMaintenance(bridgeConfig)) && (
               <p className="muted" data-testid="wine-quick-key-hint">{QUICK_KEY_HINT}</p>
             )}
-            <WineMaintenanceSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineMaintenanceSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} />
             <WineCombatSettings section="heal" draft={draft} patch={patchDraft} status={connected ? st : null} />
             {stepExtras?.heal && (
               <>
@@ -876,7 +872,7 @@ export function WineTrainingPanel({
           </div>
           <div className="train-step-pane" data-testid="train-step-maint" hidden={step !== 'maint'}>
             <h4 className="train-scope">官方視窗</h4>
-            <WineMaintenanceSettings section="maint" draft={draft} patch={patchDraft} status={connected ? st : null} runner={gatherRunner} />
+            <WineMaintenanceSettings section="maint" draft={draft} patch={patchDraft} status={connected ? st : null} />
             <WineCombatSettings section="maint" draft={draft} patch={patchDraft} status={connected ? st : null} />
             {!connected && <p className="muted">連線官方視窗後顯示戰前維護設定。</p>}
             {stepExtras?.maint && (

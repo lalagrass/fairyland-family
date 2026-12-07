@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { WineBgConfig, WineBridgeStatus } from '../wine/wineBridgeClient';
 import { bridgeSupportsPet } from '../wine/combatSettings';
 import { quickKeyChoices, type WineQuickKey } from '../wine/quickKeys';
@@ -8,12 +8,13 @@ import {
   MAINTENANCE_STEP_LABELS,
   bridgeSupportsMaintenance,
   bridgeSupportsTurnPacing,
+  loadPotionDryAction,
   parseMaintenanceStatus,
   pickMaintenanceConfig,
+  savePotionDryAction,
+  type PotionDryAction,
   type WineEncounterTrigger,
 } from '../wine/maintenanceSettings';
-import type { GatherLoopRunner, PotionDryAction } from '../wine/gatherLoop';
-import { saveGatherConfig } from './WineGatherPanel';
 
 export function WineMaintenanceStatusLine({ status }: { status: WineBridgeStatus | null }) {
   const m = parseMaintenanceStatus(status?.maintenance);
@@ -36,27 +37,22 @@ export function WineMaintenanceStatusLine({ status }: { status: WineBridgeStatus
   return <div className="muted" data-testid="wine-maint-status">{parts.join('；')}</div>;
 }
 
-/** 藥水耗盡後要做什麼。「自動補給」走 F17 練功補給循環，只有橋接回報補給能力時可選。 */
-function PotionDryActionSelect({ runner, supported }: { runner: GatherLoopRunner; supported: boolean }) {
-  const [snap, setSnap] = useState(() => runner.getSnapshot());
-  useEffect(() => {
-    setSnap(runner.getSnapshot());
-    return runner.subscribe(setSnap);
-  }, [runner]);
-  const value = snap.config.onPotionDry;
+/** 藥水耗盡後要做什麼。補給流程由統一佇列／派工處理，只有橋接回報補給能力時可選。 */
+function PotionDryActionSelect({ supported }: { supported: boolean }) {
+  const [value, setValue] = useState<PotionDryAction>(() => loadPotionDryAction());
   return <>
     <label>藥水耗盡時
       <select data-testid="wine-potion-dry-action" value={supported ? value : 'stop'} onChange={e => {
-        const next = { ...snap.config, onPotionDry: e.currentTarget.value as PotionDryAction };
-        runner.setConfig(next);
-        saveGatherConfig(next);
+        const next: PotionDryAction = e.currentTarget.value === 'resupply' ? 'resupply' : 'stop';
+        setValue(next);
+        savePotionDryAction(next);
       }}>
         <option value="stop">停機</option>
-        <option value="resupply" disabled={!supported}>{supported ? '自動補給（F17）' : '自動補給（橋接尚未支援）'}</option>
+        <option value="resupply" disabled={!supported}>{supported ? '自動補給（統一佇列）' : '自動補給（橋接尚未支援）'}</option>
       </select>
     </label>
     <span className="muted" data-testid="wine-potion-dry-note">
-      自動補給只在「視窗採集與補給」分頁的「練功補給」循環執行中生效，只處理補血藥，每次循環最多一次；其餘情況停機。
+      自動補給已收斂為統一行動佇列與派工；橋接未支援或未開啟時會在藥水耗盡後停機。
     </span>
   </>;
 }
@@ -64,13 +60,12 @@ function PotionDryActionSelect({ runner, supported }: { runner: GatherLoopRunner
 export type MaintenanceSection = 'encounter' | 'pacing' | 'maint' | 'heal';
 
 /** F27：同一組設定依練功步驟分段顯示。 */
-export function WineMaintenanceSettings({ section, draft, patch, status, runner }: {
+export function WineMaintenanceSettings({ section, draft, patch, status }: {
   section: MaintenanceSection;
   draft: WineBgConfig;
   patch: (p: Partial<WineBgConfig>) => void;
   /** 已連線時的 `/status`；未連線給 null。 */
   status: WineBridgeStatus | null;
-  runner?: GatherLoopRunner;
 }) {
   if (!status) return null;
   const maint = bridgeSupportsMaintenance(status.config);
@@ -148,7 +143,7 @@ export function WineMaintenanceSettings({ section, draft, patch, status, runner 
         </label>
         {number('potionDryLimit', 'wine-dry-limit')}
         {number('potionVerifyMs', 'wine-dry-verify')}
-        {runner && <PotionDryActionSelect runner={runner} supported={status.supply != null} />}
+        <PotionDryActionSelect supported={status.supply != null} />
       </div>
     ) : unsupported('wine-dry-unsupported', '藥水耗盡保護：橋接尚未支援'),
   }[section];
