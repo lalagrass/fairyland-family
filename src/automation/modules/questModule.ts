@@ -22,6 +22,7 @@ import type { AutoNavigator, NavGoal } from '../../navigator';
 import type { UiAction } from '../../parse';
 import type { WorkQueue } from '../../queue';
 import { pickGatherPointFromHints, pickQuestGatherForObjective, planUnmetObjective } from '../questPlan';
+import { questCommandUnsupportedReason, questStepUnsupportedReason } from '../questCapability';
 import type { AutomationHostContext, BehaviorModule } from '../types';
 
 export interface QuestRunnerHost extends AutomationHostContext {
@@ -275,6 +276,11 @@ export class QuestBehaviorModule implements BehaviorModule {
       this.host.log(`任務【${quest.title}】已完成`);
       this.host.onChange();
       return null;
+    }
+
+    const baseCapErr = questCommandUnsupportedReason(st.capabilities);
+    if (baseCapErr) {
+      return this.stopWith(quest, baseCapErr);
     }
 
     if (st.battleResult === 'DEFEAT') {
@@ -653,6 +659,10 @@ export class QuestBehaviorModule implements BehaviorModule {
     }
     const run = this.stepRun;
     const st = this.host.state();
+    const stepCapErr = questStepUnsupportedReason(step, st.capabilities);
+    if (stepCapErr) {
+      return this.stopWith(quest, stepCapErr);
+    }
     if (run.dirty) {
       this.askSnapshot(run, now, '確認任務步驟是否前進');
       return null;

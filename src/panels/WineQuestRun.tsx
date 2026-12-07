@@ -73,9 +73,9 @@ export function WineQuestRun({ client, snap, connected }: {
 
   return (
     <div className="quest-rec" data-testid="quest-run">
-      <strong>官方版一鍵解任務（實驗）</strong>
+      <strong>官方版一鍵解任務（舊實驗面板，逐步由 F29 接手）</strong>
       <div className="muted">
-        只做純對話、不用換圖的任務；任何一步不確定就停下，不亂點。需要先框選對話框範圍。實機尚未驗證。
+        完成對話框與選項座標校準後，可直接由「任務鏈（F29）」透過統一協定推進對話／選項任務；此舊面板保留相容，實機驗收後退役。
       </div>
       {body}
       {msg ? <div className="muted" data-testid="quest-run-msg">{msg}</div> : null}
