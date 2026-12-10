@@ -4,6 +4,8 @@ import type { WineMemscanStatus } from './memscan';
 import type { StageRect, WineQuestRecordStatus } from './questRecord';
 import type { WineQuestRunPlan, WineQuestRunRequest, WineQuestRunStatus } from './questRun';
 import type { WineAcceptanceStatus } from './acceptance';
+import type { WineVerifyStatus } from './liveVerify';
+import type { WineCollectSession, WineOfficialCollectStatus } from './officialCollect';
 import { bridgeSupportsToxicity, type WineToxicityConfig } from './toxicity';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
 import { UPKEEP_STEP_LABELS, pickCombatConfig, stripUnsupportedCombat, type WineCombatConfig } from './combatSettings';
@@ -228,6 +230,8 @@ export interface WineBridgeStatus {
   questRun?: WineQuestRunStatus | null;
   /** F23：實機一鍵驗收進度（選填；舊橋接沒有）。 */
   acceptance?: WineAcceptanceStatus | null;
+  /** F33：官方資料收集（選填；舊橋接沒有）。 */
+  officialCollect?: WineOfficialCollectStatus | null;
   /** F25：維護／召怪狀態（選填；沒跑過是 null，舊橋接沒有）。用 `parseMaintenanceStatus` 讀。 */
   maintenance?: unknown;
   /** F26：橋接支援的戰鬥模式（舊橋接沒有）。 */
@@ -1178,6 +1182,46 @@ export class WineBridgeClient {
       this.notePostError(err);
       throw err;
     }
+  }
+
+  /** F33：`/live_verify/*`（fairyland#362）。舊橋接回 404（`not found`），由面板顯示尚未支援。 */
+  async liveVerifyStatus(): Promise<WineVerifyStatus> {
+    return this.verifyRequest('GET', '/live_verify/status');
+  }
+
+  /** 面板的開始鈕就是 `confirmLive`。 */
+  async liveVerifyStart(gates: string[]): Promise<WineVerifyStatus> {
+    return this.verifyRequest('POST', '/live_verify/start', { gates, confirmLive: true });
+  }
+
+  async liveVerifyStop(): Promise<WineVerifyStatus> {
+    return this.verifyRequest('POST', '/live_verify/stop', {});
+  }
+
+  private verifyRequest(method: 'GET' | 'POST', path: string, body?: object): Promise<WineVerifyStatus> {
+    return this.requestLoopback<WineVerifyStatus>(method, path, body);
+  }
+
+  async officialCollectSet(enabled: boolean): Promise<void> {
+    const { ok: _ok, ...oc } = await this.requestLoopback<WineOfficialCollectStatus & { ok?: boolean }>('POST', '/official_collect', { enabled });
+    const prev = this.snapshot.status;
+    if (prev) this.applyStatus({ ...prev, officialCollect: oc });
+  }
+
+  async officialCollectSessions(): Promise<WineCollectSession[]> {
+    const res = await this.requestLoopback<{ sessions?: WineCollectSession[] }>('GET', '/official_collect');
+    return Array.isArray(res.sessions) ? res.sessions : [];
+  }
+
+  /** 只在橋接寫下核准／略過；不匯入任何資料。 */
+  async officialCollectReview(session: string, approved: boolean): Promise<void> {
+    await this.requestLoopback('POST', '/official_collect/review', { session, approved });
+  }
+
+  private async requestLoopback<T>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> {
+    const url = normalizeLoopbackBridgeUrl(this.snapshot.baseUrl);
+    if (!url) throw new Error('僅允許本機連線位址');
+    return this.requestJson<T>(url, method, path, body);
   }
 
   async stop(reason = 'manual_stop'): Promise<WineBridgeStatus> {

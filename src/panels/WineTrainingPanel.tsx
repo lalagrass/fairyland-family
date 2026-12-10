@@ -7,6 +7,8 @@ import { WineMemscan } from './WineMemscan';
 import { WineQuestRecorder } from './WineQuestRecorder';
 import { WineQuestRun } from './WineQuestRun';
 import { WineAcceptance } from './WineAcceptance';
+import { WineLiveVerify } from './WineLiveVerify';
+import { WineOfficialCollect } from './WineOfficialCollect';
 import { acceptanceRunning } from '../wine/acceptance';
 import { WineCombatSettings, WineCombatStatus } from './WineCombatSettings';
 import { combatProblem } from '../wine/combatSettings';
@@ -542,6 +544,8 @@ export function WineTrainingPanel({
       <WineInputMode client={client} snap={snap} connected={connected} running={isRunning} />
       <WineMemscan client={client} snap={snap} connected={connected} running={isRunning || acceptanceRunning(st?.acceptance)} />
       <WineAcceptance client={client} snap={snap} connected={connected} running={isRunning} />
+      <WineLiveVerify client={client} snap={snap} connected={connected} />
+      <WineOfficialCollect client={client} snap={snap} connected={connected} />
       <WineInputSelfTest client={client} snap={snap} connected={connected} running={isRunning} />
       <WineQuestRecorder client={client} snap={snap} connected={connected} />
       <WineQuestRun client={client} snap={snap} connected={connected} />
