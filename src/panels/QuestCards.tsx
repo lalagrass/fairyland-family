@@ -178,104 +178,104 @@ export function QuestCards(props: QuestCardsProps) {
     const open = expanded.has(card.questId);
     return (
       <li
-              key={card.questId}
-              className={`quest-card quest-item status-${card.status.toLowerCase()}${card.locked ? ' is-locked' : ''}${jump === card.questId ? ' is-jumped' : ''}`}
-              tabIndex={-1}
-              data-locked={card.locked ? '1' : '0'}
-              data-testid="quest-entry"
-              data-quest-id={String(card.questId)}
-              data-quest-status={card.status}
-              data-owner-mode={card.owner.mode}
-              data-has-unknown={card.hasUnknown ? '1' : '0'}
-            >
-              <div className="quest-card-head">
-                <span className={card.statusCls}>{card.statusText}</span>
-                <b className="quest-card-title" data-testid="quest-card-title">{card.title}</b>
-                <span className="muted">{card.progress}</span>
-                {card.owner.mode !== 'NONE' && <span className="muted">{card.owner.text}</span>}
-                <button type="button" className="item quest-card-more" data-testid="quest-card-more" aria-expanded={open}
-                  onClick={() => toggle(card.questId)}>
-                  {open ? '收起' : '詳情'}
-                </button>
-              </div>
-              {card.note && <div className="quest-card-note muted" data-testid="quest-card-note">{card.note}</div>}
-              <div className="quest-card-detail" data-testid="quest-card-detail" hidden={!open}>
-                <dl className="quest-card-fields">
-                  <dt>目標</dt>
-                  <dd data-testid="quest-card-goal">{card.goal}</dd>
-                  <dt>地點</dt>
-                  <dd data-testid="quest-card-location">{card.location}</dd>
-                  <dt>進度</dt>
-                  <dd data-testid="quest-card-progress">
-                    <span>{card.progress}</span>
-                    {card.objectives.length > 0 && (
-                      <ul className="quest-card-objectives">
-                        {card.objectives.map((o, i) => (
-                          <li key={i} className={o.met ? 'met' : ''}>{`${o.met ? '✓' : '…'} ${o.text}（${o.progress}）`}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </dd>
-                  <dt>獎勵</dt>
-                  <dd data-testid="quest-card-reward">{`${card.rewardExp}／${card.rewardCoins}`}</dd>
-                  <dt>門檻</dt>
-                  <dd data-testid="quest-card-threshold">
-                    {`等級 ${card.minLevel}${card.reputation ? `／名聲 ${card.reputation}` : ''}`}
-                  </dd>
-                  <dt>前一件</dt>
-                  <dd data-testid="quest-card-prev"><ChainLinks links={card.prev} onJump={jumpTo} /></dd>
-                  <dt>下一件</dt>
-                  <dd data-testid="quest-card-next"><ChainLinks links={card.next} onJump={jumpTo} /></dd>
-                  <dt>誰在做</dt>
-                  <dd data-testid="quest-card-owner">{card.owner.text}</dd>
-                </dl>
-                <div className="quest-card-foot muted">{`委託人 ${card.giver}｜需求 ${card.minLevel}`}</div>
-              </div>
-              {actionable && (
-                <div className="quest-card-actions">
-                  <button
-                    type="button"
-                    className="item"
-                    data-testid="quest-nav-btn"
-                    data-quest-id={String(card.questId)}
-                    disabled={!props.running || !card.go}
-                    title={card.go ? undefined : '宿主沒有提供可前往的地點'}
-                    onClick={() => props.onGo(card)}
-                  >
-                    {card.go ? `前往 ${card.go.name}` : '前往（地點未知）'}
-                  </button>
-                  <button
-                    type="button"
-                    className="item"
-                    data-testid="quest-auto-btn"
-                    data-quest-id={String(card.questId)}
-                    disabled={!props.running}
-                    onClick={() => props.onAuto(card)}
-                  >
-                    {card.status === 'READY' ? '自動回報' : card.status === 'AVAILABLE' ? '自動接取' : '自動推進'}
-                  </button>
-                  <AssignMenu
-                    card={card}
-                    members={props.members}
-                    viewCharacterId={props.viewCharacterId}
-                    running={props.running}
-                    onAssign={props.onAssign}
-                  />
-                  {isAutoRunning && (
-                    <button
-                      type="button"
-                      className="item"
-                      data-testid="quest-auto-stop-btn"
-                      data-quest-id={String(card.questId)}
-                      disabled={!props.running}
-                      onClick={() => props.onAutoStop(card)}
-                    >
-                      停止自動
-                    </button>
-                  )}
-                </div>
+        key={card.questId}
+        className={`quest-card quest-item status-${card.status.toLowerCase()}${card.locked ? ' is-locked' : ''}${jump === card.questId ? ' is-jumped' : ''}`}
+        tabIndex={-1}
+        data-locked={card.locked ? '1' : '0'}
+        data-testid="quest-entry"
+        data-quest-id={String(card.questId)}
+        data-quest-status={card.status}
+        data-owner-mode={card.owner.mode}
+        data-has-unknown={card.hasUnknown ? '1' : '0'}
+      >
+        <div className="quest-card-head">
+          <span className={card.statusCls}>{card.statusText}</span>
+          <b className="quest-card-title" data-testid="quest-card-title">{card.title}</b>
+          <span className="muted">{card.progress}</span>
+          {card.owner.mode !== 'NONE' && <span className="muted">{card.owner.text}</span>}
+          <button type="button" className="item quest-card-more" data-testid="quest-card-more" aria-expanded={open}
+            onClick={() => toggle(card.questId)}>
+            {open ? '收起' : '詳情'}
+          </button>
+        </div>
+        {card.note && <div className="quest-card-note muted" data-testid="quest-card-note">{card.note}</div>}
+        <div className="quest-card-detail" data-testid="quest-card-detail" hidden={!open}>
+          <dl className="quest-card-fields">
+            <dt>目標</dt>
+            <dd data-testid="quest-card-goal">{card.goal}</dd>
+            <dt>地點</dt>
+            <dd data-testid="quest-card-location">{card.location}</dd>
+            <dt>進度</dt>
+            <dd data-testid="quest-card-progress">
+              <span>{card.progress}</span>
+              {card.objectives.length > 0 && (
+                <ul className="quest-card-objectives">
+                  {card.objectives.map((o, i) => (
+                    <li key={i} className={o.met ? 'met' : ''}>{`${o.met ? '✓' : '…'} ${o.text}（${o.progress}）`}</li>
+                  ))}
+                </ul>
               )}
-            </li>
+            </dd>
+            <dt>獎勵</dt>
+            <dd data-testid="quest-card-reward">{`${card.rewardExp}／${card.rewardCoins}`}</dd>
+            <dt>門檻</dt>
+            <dd data-testid="quest-card-threshold">
+              {`等級 ${card.minLevel}${card.reputation ? `／名聲 ${card.reputation}` : ''}`}
+            </dd>
+            <dt>前一件</dt>
+            <dd data-testid="quest-card-prev"><ChainLinks links={card.prev} onJump={jumpTo} /></dd>
+            <dt>下一件</dt>
+            <dd data-testid="quest-card-next"><ChainLinks links={card.next} onJump={jumpTo} /></dd>
+            <dt>誰在做</dt>
+            <dd data-testid="quest-card-owner">{card.owner.text}</dd>
+          </dl>
+          <div className="quest-card-foot muted">{`委託人 ${card.giver}｜需求 ${card.minLevel}`}</div>
+        </div>
+        {actionable && (
+          <div className="quest-card-actions">
+            <button
+              type="button"
+              className="item"
+              data-testid="quest-nav-btn"
+              data-quest-id={String(card.questId)}
+              disabled={!props.running || !card.go}
+              title={card.go ? undefined : '宿主沒有提供可前往的地點'}
+              onClick={() => props.onGo(card)}
+            >
+              {card.go ? `前往 ${card.go.name}` : '前往（地點未知）'}
+            </button>
+            <button
+              type="button"
+              className="item"
+              data-testid="quest-auto-btn"
+              data-quest-id={String(card.questId)}
+              disabled={!props.running}
+              onClick={() => props.onAuto(card)}
+            >
+              {card.status === 'READY' ? '自動回報' : card.status === 'AVAILABLE' ? '自動接取' : '自動推進'}
+            </button>
+            <AssignMenu
+              card={card}
+              members={props.members}
+              viewCharacterId={props.viewCharacterId}
+              running={props.running}
+              onAssign={props.onAssign}
+            />
+            {isAutoRunning && (
+              <button
+                type="button"
+                className="item"
+                data-testid="quest-auto-stop-btn"
+                data-quest-id={String(card.questId)}
+                disabled={!props.running}
+                onClick={() => props.onAutoStop(card)}
+              >
+                停止自動
+              </button>
+            )}
+          </div>
+        )}
+      </li>
     );
   };
 
