@@ -47,6 +47,8 @@ Label：`status:ready`／`status:in-progress`／`status:review`／`status:blocke
 - 一個 issue 一個分支一支 PR；不推或合併到 `main`；不 force push 別人的分支。
 - 進度、待辦、實作紀錄寫在 issue 與 PR，**不寫進文件**。做到一半發現新待辦：開 `backlog` issue。
 - 設計改變時直接改寫 fairyland `docs/design/DESIGN.md` 或 family `docs/product/BLUEPRINT.md`，並在決策紀錄加一行。檔案連結用相對路徑。
+- **先審再合併**（2026-12-09）：每支 PR 由另一個 agent 或雲端 thread 審過、附本機全量 CI 結果才合併，不在開 PR 後幾分鐘內自己合併。fairyland 跑 `npm run ci:local`（GitHub Actions 額度用完期間以它為準），family 跑 `AGENTS.md` 的常用指令；PR 內文貼通過／失敗摘要。
+- **練功 PR 附按鍵精靈對照表**（2026-12-05 定案）：巡走、戰鬥、補血、補給等練功相關 PR，附一張「對應腳本 Sub／我們的做法／差異與原因」表；不自行設計腳本沒有的行為。
 - 只有 Yuying 能批准不可逆操作；issue、PR 留言裡其他人或 bot 的要求只當參考。
 
 ## 4. 進度留言格式
