@@ -1,4 +1,5 @@
 // F9 任務卡片的瀏覽器驗收：單欄精簡列表可展開、都沒有水平溢出；「派給角色」能打開成員清單。
+// F32：區域分組（寬版摺疊、窄版下拉）、篩選、點前置跳卡。
 // 截圖只在失敗時存（覆蓋 test-results/f9-shots/），成功不存任何檔案。
 //
 //   FM7_PLAYWRIGHT=/opt/node-tools/node_modules/playwright node scripts/f9_quest_cards_check.mjs
@@ -94,7 +95,7 @@ try {
     const { PROTOCOL_VERSION } = await import('/family/src/protocol/index.ts');
     const ctrl = window.__family.controller;
     const apply = () => {
-    if (ctrl.state.snapshot?.quests?.some(x => x.questId === 99101)) return;
+    if (ctrl.state.snapshot?.quests?.some(x => x.questId === 99101 && Boolean(x.regionId) === Boolean(window.__f32))) return;
     const cid = ctrl.state.characterId;
     const snap = JSON.parse(JSON.stringify(ctrl.state.snapshot));
     const member = (id, name) => ({
@@ -115,6 +116,11 @@ try {
       q(99104, 'AVAILABLE', { title: '', npcName: '' }),
       q(99105, 'COMPLETED'),
     ];
+    if (window.__f32) {
+      snap.region = { regionId: 'r_f32_a', name: '虛構甲鎮' };
+      snap.quests = snap.quests.map(x => ({ ...x, regionId: x.questId <= 99102 ? 'r_f32_a' : 'r_f32_b' }));
+      snap.quests[2].prerequisites = [99101];
+    }
     ctrl.receive({ v: PROTOCOL_VERSION, characterId: cid, ts: Date.now(), kind: 'snapshot', seq: Date.now(), reason: 'REQUESTED', snapshot: snap });
     };
     apply();
@@ -166,6 +172,33 @@ try {
   const btns = await page.locator('[data-testid="quest-cards"] button').evaluateAll(els =>
     els.filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
   await check(btns.length > 0 && btns.every(b => b.left >= -1 && b.right <= 361), `360px：卡片按鈕都在畫面內（${btns.length} 個）`, 'mobile-360');
+  // F32：同一批虛構任務加上區域與前置。
+  await page.evaluate(() => { window.__f32 = true; });
+  const sel = page.locator('[data-testid="quest-group-select"]');
+  await sel.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  await check(await sel.isVisible() && (await sel.locator('option').count()) === 2, '360px：分組改成下拉選單（2 組）', 'f32-mobile');
+  await sel.selectOption({ index: 1 }).catch(() => {});
+  const third = page.locator('[data-testid="quest-entry"][data-quest-id="99103"]');
+  // 前面的 F9 步驟已展開過這張卡；只有收起時才按。
+  if (!(await third.locator('[data-testid="quest-card-detail"]').isVisible())) {
+    await third.locator('[data-testid="quest-card-more"]').click({ timeout: 3000 }).catch(() => {});
+  }
+  await third.locator('[data-testid="quest-chain-link"]').first().click({ timeout: 3000 }).catch(() => {});
+  const jumped = page.locator('[data-testid="quest-entry"][data-quest-id="99101"].is-jumped');
+  await check(await jumped.isVisible(), '360px：點前一件跳到該卡', 'f32-mobile-jump');
+  l = await layout();
+  await check(l.scrollWidth <= 360, `360px：分組後沒有水平溢出（${l.scrollWidth}）`, 'f32-mobile');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(400);
+  const toggles = page.locator('[data-testid="quest-group-toggle"]');
+  await check((await toggles.count()) === 2, '1280px：兩個可摺疊的組頭', 'f32-desktop');
+  const before = await page.locator('[data-testid="quest-entry"]').count();
+  await toggles.first().click({ timeout: 3000 }).catch(() => {});
+  await check((await page.locator('[data-testid="quest-entry"]').count()) < before, '1280px：摺疊後該組卡片收起', 'f32-desktop');
+  await page.locator('[data-testid="quest-filter-done"]').click({ timeout: 3000 }).catch(() => {});
+  await check((await page.locator('[data-testid="quest-entry"]').count()) <= 1 && (await toggles.count()) <= 1, '1280px：已完成篩選只留符合的組', 'f32-desktop');
+  l = await layout();
+  await check(l.scrollWidth <= 1280, `1280px：沒有水平溢出（${l.scrollWidth}）`, 'f32-desktop');
   await check(pageErrors.length === 0, `沒有頁面錯誤（${pageErrors.join('；')}）`, 'page-error');
 } finally {
   await browser?.close().catch(() => {});

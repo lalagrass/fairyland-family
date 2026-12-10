@@ -597,6 +597,14 @@ button.chip[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); 
   background: var(--panel);
   z-index: 50;
 }
+/* F32 分組、篩選與前置鏈 */
+.quest-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.quest-group { margin-top: 6px; }
+.quest-group-head { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.quest-group-select { width: 100%; margin-top: 6px; }
+.quest-card-chain { display: flex; flex-wrap: wrap; gap: 6px; }
+.quest-card-chain .item { max-width: 100%; overflow-wrap: anywhere; }
+.quest-card.is-jumped { outline: 2px solid var(--acc); }
 @container quest-cards (max-width: 479px) {
   .quest-card-more { min-height: 44px; min-width: 44px; }
   .quest-card-actions { flex-direction: column; }
