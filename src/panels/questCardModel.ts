@@ -1,3 +1,4 @@
+import { isQuestOpen } from '../automation/questPlan';
 import { stepProgressLabel } from '../automation/questStep';
 import type { SceneSnapshot, SnapshotQuestEntry, SnapshotQuestObjective } from '../protocol/index';
 
@@ -56,6 +57,14 @@ export interface QuestCardOwner {
   mode: 'AUTO' | 'PENDING' | 'MANUAL' | 'NONE' | 'DONE';
 }
 
+/** F32：前置鏈的一端。名稱與狀態只讀快照；快照裡沒有那件任務時 `known` 為 false。 */
+export interface QuestCardLink {
+  questId: number;
+  title: string;
+  done: boolean;
+  known: boolean;
+}
+
 export interface QuestCardModel {
   questId: number;
   status: QuestStatus;
@@ -79,9 +88,20 @@ export interface QuestCardModel {
   hasUnknown: boolean;
   /** F29：卡在哪、為什麼（宿主的擋下原因、等待時間、自動推進停下的原因）；沒有就是 null。 */
   note: string | null;
+  /** F32：宿主標的區域；沒有就是 null。 */
+  regionId: string | null;
+  /** F32：可接取但條件不足（依任務鏈的 `isQuestOpen`）。 */
+  locked: boolean;
+  /** F32：前一件（前置任務）與下一件（以本任務為前置）。 */
+  prev: QuestCardLink[];
+  next: QuestCardLink[];
+  /** F32：聲望門檻。協定沒有帶數值，只能依宿主的佔位旗標與擋下原因說明；沒有訊號就是 null。 */
+  reputation: string | null;
 }
 
 export interface QuestCardContext {
+  /** F32：視角角色等級；不知道就不用等級判斷（仍看宿主的擋下原因與前置）。 */
+  level?: number | null;
   snapshot: Pick<SceneSnapshot, 'mapId' | 'mapName' | 'npcs' | 'nav'> | null;
   /** 這份任務清單屬於哪位角色（快照的視角角色）。 */
   viewCharacterId: string | null;
@@ -157,8 +177,19 @@ function ownerOf(q: SnapshotQuestEntry, ctx: QuestCardContext): QuestCardOwner {
   return { characterId: null, mode: 'NONE', text: '尚無角色接取' };
 }
 
-export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): QuestCardModel {
-  const meta = QUEST_STATUS_META[q.status] ?? { text: textOrUnknown(q.status), cls: 'pill' };
+function linkTo(id: number, byId: ReadonlyMap<number, SnapshotQuestEntry>): QuestCardLink {
+  const q = byId.get(id);
+  return { questId: id, title: textOrUnknown(q?.title), done: q?.status === 'COMPLETED', known: q !== undefined };
+}
+
+/** `all`＝同一份快照的任務清單，用來算前置鏈與可接與否。 */
+export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext, all: readonly SnapshotQuestEntry[] = [q]): QuestCardModel {
+  const byId = new Map(all.map(x => [x.questId, x]));
+  const done = new Set(all.filter(x => x.status === 'COMPLETED').map(x => x.questId));
+  const locked = q.status === 'AVAILABLE' && !isQuestOpen(q, done, isNum(ctx.level) ? ctx.level : Number.POSITIVE_INFINITY);
+  const meta = locked
+    ? { text: '條件不足', cls: 'pill' }
+    : QUEST_STATUS_META[q.status] ?? { text: textOrUnknown(q.status), cls: 'pill' };
   const giver = textOrUnknown(q.npcName);
   const objectives: QuestCardObjective[] = (q.objectives ?? []).map(o => ({
     text: textOrUnknown(o.description),
@@ -232,6 +263,13 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): Qu
     go,
     hasUnknown: false,
     note,
+    regionId: isText(q.regionId) ? q.regionId : null,
+    locked,
+    prev: [...new Set(q.prerequisites ?? [])].map(id => linkTo(id, byId)),
+    next: all.filter(x => x.prerequisites?.includes(q.questId)).map(x => linkTo(x.questId, byId)),
+    reputation: q.blocked?.reason === 'MIN_REPUTATION'
+      ? '名聲不足'
+      : q.placeholderFields?.includes('minReputation') ? UNKNOWN_TEXT : null,
   };
   model.hasUnknown = [model.title, model.giver, model.goal, model.location, model.progress, model.minLevel, model.rewardExp, model.rewardCoins]
     .concat(objectives.flatMap(o => [o.text, o.progress]))
@@ -243,5 +281,5 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext): Qu
 export function questCardModels(quests: readonly SnapshotQuestEntry[] | undefined, ctx: QuestCardContext): QuestCardModel[] {
   return [...(quests ?? [])]
     .sort((a, b) => (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || a.questId - b.questId)
-    .map(q => questCardModel(q, ctx));
+    .map(q => questCardModel(q, ctx, quests ?? []));
 }

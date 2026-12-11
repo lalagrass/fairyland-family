@@ -152,8 +152,17 @@ export type NextQuestResult<T> =
   | { kind: 'LEVEL_LOCKED'; blocked: T[]; waiting: T[] }
   | { kind: 'DONE' };
 
-function prereqsMet(q: { prerequisites?: number[] }, done: Set<number>): boolean {
+function prereqsMet(q: { prerequisites?: number[] }, done: ReadonlySet<number>): boolean {
   return (q.prerequisites ?? []).every(id => done.has(id));
+}
+
+/** 可接任務現在能不能接：沒被宿主擋下、等級夠、前置已完成。任務鏈與任務總覽共用這一條。 */
+export function isQuestOpen(
+  q: { minLevel: number; prerequisites?: number[]; blocked?: unknown },
+  done: ReadonlySet<number>,
+  level: number,
+): boolean {
+  return prereqsMet(q, done) && level >= q.minLevel && !q.blocked;
 }
 
 /**
@@ -166,7 +175,7 @@ export function selectNextQuest<T extends ChainQuest>(quests: readonly T[], leve
   const waiting = ordered.filter(q => q.status === 'IN_PROGRESS' && stepWaitingUntil(q.step, now) !== null);
   const active = ordered.find(q => (q.status === 'IN_PROGRESS' || q.status === 'READY') && prereqsMet(q, done) && !waiting.includes(q));
   if (active) return { kind: 'QUEST', quest: active };
-  const open = (q: T) => prereqsMet(q, done) && level >= q.minLevel && !q.blocked;
+  const open = (q: T) => isQuestOpen(q, done, level);
   const available = ordered.find(q => q.status === 'AVAILABLE' && open(q));
   if (available) return { kind: 'QUEST', quest: available };
   const blocked = ordered.filter(q => q.status !== 'COMPLETED' && !waiting.includes(q) && !open(q));

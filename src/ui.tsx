@@ -611,6 +611,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
     const names = new Map(questMembers.map(m => [m.characterId, m.name]));
     return questCardModels(snap?.quests, {
       snapshot: snap ?? null,
+      level: c?.level ?? null,
       viewCharacterId: state.characterId,
       nameOf: id => names.get(id) ?? null,
       activeQuestId: aux.activeQuestId ?? null,
@@ -619,7 +620,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
       lanes: aux.lanes,
       problems: aux.questProblems,
     });
-  }, [snap, questMembers, state.characterId, aux.activeQuestId, aux.pendingQuestAssign, aux.pendingQuestAssigns, aux.lanes, aux.questProblems]);
+  }, [snap, c?.level, questMembers, state.characterId, aux.activeQuestId, aux.pendingQuestAssign, aux.pendingQuestAssigns, aux.lanes, aux.questProblems]);
 
   const menuSections = useMemo(() => {
     if (!snap) return [];
@@ -1623,6 +1624,8 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
                 ) : (
                   <QuestCards
                     cards={questCards}
+                    regions={state.staticData?.regions}
+                    currentRegion={snap.region}
                     members={questMembers}
                     viewCharacterId={state.characterId}
                     running={running}
