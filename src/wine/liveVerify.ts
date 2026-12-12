@@ -1,9 +1,8 @@
 /**
- * F33 (#135)：一鍵實機驗收 `/live_verify/*`（fairyland#362）。關卡清單、名稱、哪些要人工都由橋接回應，這裡不寫死。
- * 本檔只放型別與顯示文字。
+ * F33 (#135)／F34 (#138)：實機驗收進度（唯讀） `/live_verify/*`（fairyland#362）。關卡清單、名稱、哪些要人工都由橋接回應，這裡不寫死。
+ * 本檔只放型別與顯示文字。F34 起面板不再有開始鈕，驗收由 fairyland 的 fl-autopilot 登入後自動跑。
  */
-import { acceptanceRunning, safeText } from './acceptance';
-import type { WineBridgeStatus } from './wineBridgeClient';
+import { safeText } from './acceptance';
 
 export interface WineVerifyGate {
   id: string;
@@ -52,29 +51,6 @@ export function describeOverall(overall: string | null | undefined): string {
 export const isNumberedGate = (gate: WineVerifyGate): boolean => /^g\d+$/.test(gate.id);
 
 const ERRORS: Record<string, string> = {
-  already_running: '橋接正在做別的事（練功、走路、掃描或驗收），請先按停止。',
-  confirm_live_required: '橋接要求確認實機操作。',
+  already_running: '橋接正在做別的事。',
 };
 export const describeVerifyError = (message: string): string => ERRORS[message] ?? safeText(message);
-
-/** 開始鈕不能按的原因；`gates` 是這次要跑的關卡。 */
-export function verifyBlockedReason(o: {
-  connected: boolean;
-  support: BridgeSupport;
-  status: WineBridgeStatus | null | undefined;
-  verify: WineVerifyStatus | null;
-  gates: WineVerifyGate[];
-  pending?: boolean;
-}): string | null {
-  if (!o.connected) return '尚未連上本機橋接。';
-  if (o.support === 'unsupported') return '橋接尚未支援（請更新 fairyland）。';
-  if (o.support === 'unknown' || !o.verify) return '讀取中…';
-  if (o.verify.running) return '驗收進行中。';
-  if (acceptanceRunning(o.status?.acceptance)) return '實機驗收進行中，請先停止。';
-  if (o.status?.running) return '背景練功進行中，請先停止。';
-  if (o.gates.some(g => g.sendsInput) && o.status?.input?.proxyConnected !== true) {
-    return '遊戲未連線（代理 DLL 未連上），請先啟動遊戲並登入。';
-  }
-  if (o.pending) return '處理中…';
-  return null;
-}
