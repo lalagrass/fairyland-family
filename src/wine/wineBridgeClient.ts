@@ -5,6 +5,7 @@ import type { StageRect, WineQuestRecordStatus } from './questRecord';
 import type { WineQuestRunPlan, WineQuestRunRequest, WineQuestRunStatus } from './questRun';
 import type { WineAcceptanceStatus } from './acceptance';
 import type { WineVerifyStatus } from './liveVerify';
+import type { WineAutopilotStatus, AutopilotMode } from './autopilot';
 import type { WineCollectSession, WineOfficialCollectStatus } from './officialCollect';
 import { bridgeSupportsToxicity, type WineToxicityConfig } from './toxicity';
 import { pickMaintenanceConfig, stripUnsupported, type WineMaintenanceConfig } from './maintenanceSettings';
@@ -1202,20 +1203,18 @@ export class WineBridgeClient {
     return this.requestLoopback<WineVerifyStatus>(method, path, body);
   }
 
-  async officialCollectSet(enabled: boolean): Promise<void> {
-    const { ok: _ok, ...oc } = await this.requestLoopback<WineOfficialCollectStatus & { ok?: boolean }>('POST', '/official_collect', { enabled });
-    const prev = this.snapshot.status;
-    if (prev) this.applyStatus({ ...prev, officialCollect: oc });
+  /** F34：`/autopilot`（fairyland#374）。舊橋接回 404（`not found`）。 */
+  async autopilotStatus(): Promise<WineAutopilotStatus> {
+    return this.requestLoopback<WineAutopilotStatus>('GET', '/autopilot');
+  }
+
+  async autopilotSet(mode: AutopilotMode): Promise<WineAutopilotStatus> {
+    return this.requestLoopback<WineAutopilotStatus>('POST', '/autopilot', { mode });
   }
 
   async officialCollectSessions(): Promise<WineCollectSession[]> {
     const res = await this.requestLoopback<{ sessions?: WineCollectSession[] }>('GET', '/official_collect');
     return Array.isArray(res.sessions) ? res.sessions : [];
-  }
-
-  /** 只在橋接寫下核准／略過；不匯入任何資料。 */
-  async officialCollectReview(session: string, approved: boolean): Promise<void> {
-    await this.requestLoopback('POST', '/official_collect/review', { session, approved });
   }
 
   private async requestLoopback<T>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> {

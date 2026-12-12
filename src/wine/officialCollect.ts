@@ -1,5 +1,5 @@
 /**
- * F33 (#135)：登入後被動收集官方資料（fairyland#362）。只顯示筆數與狀態；核准只寫一筆紀錄，不匯入任何資料。
+ * F33 (#135)／F34 (#138)：登入後被動收集官方資料（fairyland#362）。只顯示筆數與狀態；匯入由 fairyland 自動開 PR，這裡不核准、不匯入。
  */
 
 export interface WineOfficialCollectStatus {
@@ -52,14 +52,3 @@ export function describeExpPerHour(summary: WineCollectSummary): string {
   if (r.expUnknown) return `每小時經驗：—（${r.expUnknown} 場讀不到）`;
   return `每小時經驗：${Math.round(r.expSum / hours)}`;
 }
-
-/** 待審：有摘要、不在錄製中、還沒決定。 */
-export const pendingSessions = (list: WineCollectSession[]): WineCollectSession[] =>
-  list.filter(s => !s.active && s.summary && !s.approval);
-
-const ERRORS: Record<string, string> = {
-  session_still_recording: '這一場還在收集中。',
-  no_summary: '這一場沒有摘要。',
-  synthetic_not_approvable: '示範資料不能核准。',
-};
-export const describeCollectError = (message: string): string => ERRORS[message] ?? message;
