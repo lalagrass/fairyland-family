@@ -6,8 +6,9 @@
 //
 // - 一定要給 --bridge（不預設任何埠）。只接受 loopback。
 // - 橋接不是 --demo 時要加 --confirm-live（採集／補給會讓角色真的走路、買工具、採集）。
-// - 結果只寫 stdout 與 --out：{schema, version, overall, steps:[{id,state,code}]}，全是固定代碼，沒有名稱、座標或畫面。
-//   fairyland 目前沒有給 family 回報用的端點，這裡不 POST 任何東西；由呼叫端（autopilot）讀 stdout／--out。
+// - 結果寫 stdout 與 --out：{schema, version, overall, steps:[{id,state,code}]}，全是固定代碼，沒有名稱、座標或畫面。
+// - 跑完後把同一份結果送到橋接 POST /g7/report（先 GET /autopilot 取 runId；只試一次）。自動驗收沒在跑（沒有 runId）、
+//   409 stale_run／no_autopilot 或連不上都只在 stderr 印一行，不影響結束碼。--no-report 可關掉回報。
 // - 結束碼：0 通過或部分通過、1 有失敗、2 沒執行（缺 playwright、橋接連不上、少了 --confirm-live）。
 // 找不到 playwright 時結束碼 2。不要把 playwright 加進 dependencies。
 
@@ -15,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sendG7Report, isLoopbackUrl } from './g7_report_client.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : def; };
@@ -24,6 +26,7 @@ const bridge = arg('--bridge', '');
 const vitePort = Number(arg('--vite-port', '3138'));
 const outFile = arg('--out', '');
 const confirmLive = flag('--confirm-live');
+const noReport = flag('--no-report');
 
 function bail(msg, code = 2) {
   console.error(msg);
@@ -36,7 +39,7 @@ try {
 } catch {
   bail('需要 --bridge http://127.0.0.1:<埠>');
 }
-if (!['127.0.0.1', 'localhost', '[::1]'].includes(bridgeUrl.hostname)) bail('只接受 loopback 橋接。');
+if (!isLoopbackUrl(bridgeUrl)) bail('只接受 loopback 橋接。');
 
 async function loadPlaywright() {
   try {
@@ -161,6 +164,11 @@ if (report) {
   if (outFile) {
     mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
     writeFileSync(outFile, text);
+  }
+  if (!noReport) {
+    // 只在已確認過的橋接上回報（demo 或 --confirm-live，前面已檢查）；失敗不改結束碼。
+    const sent = await sendG7Report(bridgeUrl, report);
+    console.error(sent.line);
   }
 }
 process.exit(exitCode);
