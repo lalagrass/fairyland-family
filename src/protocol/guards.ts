@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ f3a02298653db63fa48049d4fee5427a15249127
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ 2767bce17a7bd7cc32a6571f02d480ec40f7a056
 /**
  * FX1：協定的執行期檢核（手寫型別守衛，不依賴任何套件）。
  * 宿主與外掛都用同一份：收到的訊息先過守衛，通過才當成型別化資料使用。
@@ -101,6 +101,9 @@ const isQuestStep = (s: unknown): boolean =>
   && optNum(s.itemId) && optNum(s.count) && optNum(s.coins) && optNum(s.readyAtMs)
   && (s.area === undefined || (isRec(s.area) && isNum(s.area.gx1) && isNum(s.area.gy1) && isNum(s.area.gx2) && isNum(s.area.gy2)))
   && (s.choices === undefined || (isArr(s.choices) && s.choices.every(isStr)));
+const isNonNegInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const hasPlaceholder = (q: Record<string, unknown>, field: string): boolean =>
+  Array.isArray(q.placeholderFields) && q.placeholderFields.includes(field);
 const isQuestEntry = (q: unknown): boolean =>
   isRec(q) && isNum(q.questId) && isStr(q.title) && isStr(q.npcId) && isStr(q.npcName) && isNum(q.minLevel)
   && ['AVAILABLE', 'IN_PROGRESS', 'READY', 'COMPLETED'].includes(q.status as string)
@@ -117,6 +120,12 @@ const isQuestEntry = (q: unknown): boolean =>
   && (q.placeholderFields === undefined || (isArr(q.placeholderFields)
     && q.placeholderFields.every(f => typeof f === 'string' && (QUEST_PLACEHOLDER_FIELDS as readonly string[]).includes(f))))
   && (q.regionId === undefined || isNonEmptyStr(q.regionId))
+  && (q.minReputation === undefined || (isNonNegInt(q.minReputation) && !hasPlaceholder(q, 'minReputation')))
+  && (q.workSkill === undefined || (isRec(q.workSkill) && isNonNegInt(q.workSkill.skillId)
+    && (q.workSkill.skillName === undefined || isNonEmptyStr(q.workSkill.skillName))
+    && (q.workSkill.level === undefined
+      ? hasPlaceholder(q, 'workSkillLevel')
+      : isNonNegInt(q.workSkill.level) && q.workSkill.level > 0 && !hasPlaceholder(q, 'workSkillLevel'))))
   && (q.step === undefined || isQuestStep(q.step))
   && (q.blocked === undefined || (isRec(q.blocked) && (QUEST_BLOCK_REASONS as readonly string[]).includes(q.blocked.reason as string) && isStr(q.blocked.message)));
 
