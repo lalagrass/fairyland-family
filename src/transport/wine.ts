@@ -26,7 +26,7 @@ export function pluginWebSocketUrl(baseHttpUrl: string): string | null {
 
 const MAX_SEND_BUFFER = 32;
 
-/** UA1（fairyland#319）：經由本機 loopback `WS /plugin` 接收標準 v11 協定訊息與下發指令。 */
+/** UA1（fairyland#319）：經由本機 loopback `WS /plugin` 接收標準協定訊息與下發指令。 */
 export class WineTransport implements Transport {
   readonly name = '官方客戶端通道';
   readonly wsUrl: string;

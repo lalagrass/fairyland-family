@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ f3a02298653db63fa48049d4fee5427a15249127
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/types.ts @ 2767bce17a7bd7cc32a6571f02d480ec40f7a056
 /**
  * FX1：fairyland（純淨宿主）與 fairyland-family（智慧外掛）之間的外掛協定型別。
  *
@@ -27,10 +27,12 @@
  * - 版本 11（UA1，fairyland#319）：`StaticDataPayload` 新增必填 `capabilities: HostCapabilities`（`hostKind`、
  *   `supportedCommands`、`readableFields`、`battleExecution`），並允許未驗證的 `level`/`gold`/`satiety` 回 `null`
  *   而非以 `0` 假冒真實數值。
+ * - 版本 12（fairyland#371）：快照任務可帶接取門檻 `minReputation` 與 `workSkill`（技能與所需等級）。宿主資料有出處才帶；
+ *   找不到時省略該值，並在 `placeholderFields` 標 `minReputation`／`workSkillLevel`（原因記在宿主資料的 `whyNotFound`）。
  */
 
 /** 協定版本。欄位語意不相容地改變時才遞增。 */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 /** BroadcastChannel 名稱；遊戲與外掛兩個分頁必須同源才收得到。 */
 export const PLUGIN_CHANNEL_NAME = 'fairyland.plugin';
@@ -623,12 +625,24 @@ export interface SnapshotQuestStep {
 export const QUEST_BLOCK_REASONS = ['MIN_LEVEL', 'PREREQUISITE', 'MIN_REPUTATION', 'WORK_SKILL'] as const;
 export type QuestBlockReason = (typeof QUEST_BLOCK_REASONS)[number];
 
+/** v12：任務的工作技能門檻。`level` 省略＝等級沒有出處（`placeholderFields` 含 `workSkillLevel`）。 */
+export interface SnapshotQuestWorkSkill {
+  skillId: number;
+  /** 宿主技能表裡有這個技能才帶。 */
+  skillName?: string;
+  level?: number;
+}
+
 export interface SnapshotQuestEntry {
   questId: number;
   title: string;
   npcId: string;
   npcName: string;
   minLevel: number;
+  /** v12：接取所需名聲。沒有這個門檻，或門檻沒有出處（`placeholderFields` 含 `minReputation`）時省略。 */
+  minReputation?: number;
+  /** v12：接取所需工作技能。沒有這個門檻時省略。 */
+  workSkill?: SnapshotQuestWorkSkill;
   status: 'AVAILABLE' | 'IN_PROGRESS' | 'READY' | 'COMPLETED';
   prerequisites?: number[];
   objectives: SnapshotQuestObjective[];

@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/terrain.ts @ f3a02298653db63fa48049d4fee5427a15249127
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/terrain.ts @ 2767bce17a7bd7cc32a6571f02d480ec40f7a056
 /**
  * F13／協定 v8：目前地圖的碰撞幾何。
  *
