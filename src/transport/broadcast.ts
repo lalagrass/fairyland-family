@@ -7,6 +7,7 @@ export class BroadcastTransport implements Transport {
   private ch: BroadcastChannel | null = null;
 
   start(onMessage: (raw: unknown) => void): void {
+    this.ch?.close(); // 重複 start 不留舊頻道
     this.ch = new BroadcastChannel(PLUGIN_CHANNEL_NAME);
     this.ch.onmessage = ev => onMessage(ev.data);
   }
