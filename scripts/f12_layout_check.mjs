@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = 3112;
@@ -204,7 +205,7 @@ async function goPage(id, narrow) {
 let browser = null;
 try {
   await waitForServer();
-  browser = await playwright.chromium.launch();
+  browser = await launchChromium(playwright.chromium);
   page = await browser.newPage();
   page.on('pageerror', e => pageErrors.push(e.message));
   // 回放驗收不碰本機正在跑的橋接。

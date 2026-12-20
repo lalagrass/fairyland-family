@@ -17,6 +17,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sendG7Report, isLoopbackUrl } from './g7_report_client.mjs';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : def; };
@@ -105,7 +106,7 @@ let exitCode = 0;
 try {
   await waitForServer();
   // headless 一定開著：沒有視窗、不搶焦點。
-  browser = await playwright.chromium.launch({ headless: true });
+  browser = await launchChromium(playwright.chromium, { headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   // 只記錄送給 /plugin 的指令型別，其餘一概不留。
   await page.addInitScript(() => {

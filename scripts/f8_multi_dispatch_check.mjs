@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = 3110;
@@ -85,7 +86,7 @@ let browser = null;
 try {
   await waitForServer();
   // 沒裝 Playwright 自帶的瀏覽器時，可用 FM7_CHROMIUM 指定系統的 Chrome／Chromium。
-  browser = await playwright.chromium.launch(process.env.FM7_CHROMIUM ? { executablePath: process.env.FM7_CHROMIUM } : {});
+  browser = await launchChromium(playwright.chromium, process.env.FM7_CHROMIUM ? { executablePath: process.env.FM7_CHROMIUM } : {});
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   // 回放驗收不碰本機正在跑的橋接。
   await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());

@@ -1,5 +1,5 @@
 // F40 (#147)：headless 確認瀏覽器真的用往返快取，並檢查回來之後沒有重複計時器、控制器恢復運作。
-// 不下載任何東西、不開視窗：用本機已有的 Chrome／chrome-headless-shell（FL_CHROME 指定；沒指定就找常見位置）。
+// 不下載任何東西、不開視窗：用本機已有的 Playwright 內建 Chromium（沒有才用完整版 Chrome），一律無視窗、不碰鑰匙圈。
 // 先 `npm run build`，再：  node scripts/f40_bfcache_check.mjs   （只開 127.0.0.1，回放模式，不連橋接、不連遊戲）
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -7,30 +7,30 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cdpChromeCommand } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 if (!existsSync(path.join(dist, 'index.html'))) { console.error('先執行 npm run build'); process.exit(2); }
 
-function findChrome() {
-  if (process.env.FL_CHROME) return { bin: process.env.FL_CHROME, args: ['--headless'] };
-  const cache = path.join(os.homedir(), 'Library/Caches/ms-playwright');
-  // 先找完整的 Chrome：chrome-headless-shell 內建停用往返快取（BackForwardCacheDisabledForDelegate），測不出來。
-  const cands = [{ bin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--headless=new'] }];
-  if (existsSync(cache)) {
-    const { readdirSync } = await_free_readdir();
-    for (const d of readdirSync(cache).filter(x => x.startsWith('chromium_headless_shell')).sort().reverse()) {
-      for (const arch of ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell-linux']) {
-        cands.push({ bin: path.join(cache, d, arch, 'chrome-headless-shell'), args: ['--headless'] });
-      }
-    }
-  }
-  return cands.find(c => existsSync(c.bin));
+// 往返快取要完整瀏覽器（chrome-headless-shell 內建停用），所以不用 headless-shell，
+// 走 scripts/lib/headless_browser.mjs：先用 Playwright 內建 Chromium，再退到完整版 Chrome；
+// 兩者都帶 --use-mock-keychain --password-store=basic，不碰 macOS 鑰匙圈、不會跳 SecurityAgent 視窗。
+// FL_CHROME 可明確指定執行檔。
+let chromeCmd;
+try {
+  chromeCmd = cdpChromeCommand({
+    debugPort: 9400 + Math.floor(Math.random() * 400),
+    userDataDir: mkdtempSync(path.join(os.tmpdir(), 'f40-chrome-')),
+    needsFullBrowser: true,
+    allowFullChrome: true,
+    executablePath: process.env.FL_CHROME,
+    extraArgs: ['--no-sandbox', '--enable-features=BackForwardCache', 'about:blank'],
+  });
+} catch (e) {
+  console.error(`${e.message}（或用 FL_CHROME 指定）`);
+  process.exit(2);
 }
-function await_free_readdir() { return globalThis.process.getBuiltinModule('node:fs'); }
-
-const chrome = findChrome();
-if (!chrome) { console.error('找不到 Chrome／chrome-headless-shell，請設 FL_CHROME'); process.exit(2); }
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = http.createServer((req, res) => {
@@ -48,9 +48,9 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 // 另一個頁面用不同站點（localhost），同站點的導覽不會換瀏覽實例，往返快取就不會啟用。
 const otherOrigin = `http://localhost:${server.address().port}`;
 
-const profile = mkdtempSync(path.join(os.tmpdir(), 'f40-chrome-'));
-const dbgPort = 9400 + Math.floor(Math.random() * 400);
-const proc = spawn(chrome.bin, [...chrome.args, `--remote-debugging-port=${dbgPort}`, `--user-data-dir=${profile}`, '--no-sandbox', '--enable-features=BackForwardCache', 'about:blank'], { stdio: 'ignore' });
+const profile = chromeCmd.userDataDir;
+const dbgPort = Number(chromeCmd.args.find(x => x.startsWith('--remote-debugging-port=')).split('=')[1]);
+const proc = spawn(chromeCmd.command, chromeCmd.args, { stdio: 'ignore' });
 const cleanup = () => { try { proc.kill(); } catch {} server.close(); try { rmSync(profile, { recursive: true, force: true }); } catch {} };
 process.on('exit', cleanup);
 

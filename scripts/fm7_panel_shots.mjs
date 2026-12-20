@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = '/tmp/fm7-panels';
@@ -71,7 +72,7 @@ async function waitForServer() {
 
 try {
   await waitForServer();
-  const browser = await playwright.chromium.launch();
+  const browser = await launchChromium(playwright.chromium);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   // 回放驗收不碰本機正在跑的橋接。
   await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());
