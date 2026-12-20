@@ -95,8 +95,10 @@ export interface QuestCardModel {
   /** F32：前一件（前置任務）與下一件（以本任務為前置）。 */
   prev: QuestCardLink[];
   next: QuestCardLink[];
-  /** F32：聲望門檻。協定沒有帶數值，只能依宿主的佔位旗標與擋下原因說明；沒有訊號就是 null。 */
+  /** F32：名聲門檻（v12 快照的 `minReputation`）。有數值就顯示數值；宿主標佔位或沒有出處顯示「未知」；沒有這個門檻是 null。被擋下時加註。 */
   reputation: string | null;
+  /** F32：工作技能門檻（v12 快照的 `workSkill`）。技能名稱或等級沒有出處顯示「未知」；沒有這個門檻是 null。 */
+  workSkill: string | null;
 }
 
 export interface QuestCardContext {
@@ -267,14 +269,31 @@ export function questCardModel(q: SnapshotQuestEntry, ctx: QuestCardContext, all
     locked,
     prev: [...new Set(q.prerequisites ?? [])].map(id => linkTo(id, byId)),
     next: all.filter(x => x.prerequisites?.includes(q.questId)).map(x => linkTo(x.questId, byId)),
-    reputation: q.blocked?.reason === 'MIN_REPUTATION'
-      ? '名聲不足'
-      : q.placeholderFields?.includes('minReputation') ? UNKNOWN_TEXT : null,
+    reputation: reputationText(q),
+    workSkill: workSkillText(q),
   };
   model.hasUnknown = [model.title, model.giver, model.goal, model.location, model.progress, model.minLevel, model.rewardExp, model.rewardCoins]
     .concat(objectives.flatMap(o => [o.text, o.progress]))
     .some(t => t.includes(UNKNOWN_TEXT));
   return model;
+}
+
+/** 名聲門檻文字。數值只照快照；佔位旗標優先於數值（不信沒有出處的數字）。 */
+function reputationText(q: SnapshotQuestEntry): string | null {
+  const short = q.blocked?.reason === 'MIN_REPUTATION';
+  if (q.placeholderFields?.includes('minReputation')) return short ? `${UNKNOWN_TEXT}（名聲不足）` : UNKNOWN_TEXT;
+  if (isNum(q.minReputation)) return short ? `${q.minReputation}（不足）` : String(q.minReputation);
+  return short ? '名聲不足' : null;
+}
+
+/** 工作技能門檻文字：`技能名稱 Lv.N`。名稱缺少時只說「技能 #編號」；等級沒有出處顯示「未知」。 */
+function workSkillText(q: SnapshotQuestEntry): string | null {
+  const short = q.blocked?.reason === 'WORK_SKILL';
+  const w = q.workSkill;
+  if (!w) return short ? '工作技能不足' : null;
+  const name = isText(w.skillName) ? w.skillName : `技能 #${w.skillId}`;
+  const level = q.placeholderFields?.includes('workSkillLevel') || !isNum(w.level) ? UNKNOWN_TEXT : `Lv.${w.level}`;
+  return `${name} ${level}${short ? '（不足）' : ''}`;
 }
 
 /** 卡片順序：可回報 → 進行中 → 可接取 → 已完成，同狀態依任務編號。 */

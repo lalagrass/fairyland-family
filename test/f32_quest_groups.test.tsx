@@ -89,6 +89,27 @@ suite('F32: 前置鏈與門檻');
     '名聲門檻只依宿主的擋下原因與佔位旗標');
 }
 
+suite('F32: 名聲與工作技能門檻（v12 快照）');
+{
+  const gated = questCardModels([
+    quest(11, { minReputation: 30 }),
+    quest(12, { minReputation: 30, blocked: { reason: 'MIN_REPUTATION', message: '虛構' } }),
+    quest(13, { placeholderFields: ['minReputation'] }),
+    quest(14, { workSkill: { skillId: 7, skillName: '虛構技能', level: 3 } }),
+    quest(15, { workSkill: { skillId: 8 }, placeholderFields: ['workSkillLevel'] }),
+    quest(16, { workSkill: { skillId: 9, level: 2 }, blocked: { reason: 'WORK_SKILL', message: '虛構' } }),
+    quest(17),
+  ], ctx);
+  const g = (id: number) => gated.find(c => c.questId === id)!;
+  assert(g(11).reputation === '30' && g(11).workSkill === null, '有數值就顯示快照的名聲門檻');
+  assert(g(12).reputation === '30（不足）', '被擋下時加註不足');
+  assert(g(13).reputation === '未知', '缺出處的名聲門檻顯示未知');
+  assert(g(14).workSkill === '虛構技能 Lv.3', '工作技能門檻顯示名稱與等級');
+  assert(g(15).workSkill === '技能 #8 未知', '等級沒有出處顯示未知，沒有名稱只標編號');
+  assert(g(16).workSkill === '技能 #9 Lv.2（不足）', '技能不足加註');
+  assert(g(17).reputation === null && g(17).workSkill === null, '沒有門檻就不顯示');
+}
+
 const noop = () => {};
 const element = (width: number) => (
   <QuestCards cards={cards} members={[]} viewCharacterId="c1" running activeQuestId={null} regions={regions}

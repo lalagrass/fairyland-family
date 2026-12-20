@@ -685,6 +685,12 @@ button.chip[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); 
 .wine-diagnostics button, .wine-diagnostics .wine-diag button { min-width: 44px; min-height: 44px; }
 /* 官方任務錄製：框選對話框範圍。 */
 .quest-rec { margin: 8px 0; overflow-wrap: anywhere; }
+.leveling-rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+.leveling-rows dt { color: var(--muted, #888); }
+.leveling-rows dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .leveling-rows { grid-template-columns: 1fr; } .leveling-rows dd { margin-bottom: 6px; } }
+.leveling-dashboard table { border-collapse: collapse; margin: 6px 0; max-width: 100%; }
+.leveling-dashboard th, .leveling-dashboard td { border: 1px solid var(--border, #444); padding: 3px 8px; text-align: left; overflow-wrap: anywhere; }
 .quest-rec-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .quest-rec-actions select { min-height: 44px; }
 .quest-rec-stage { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; touch-action: none; user-select: none; }
