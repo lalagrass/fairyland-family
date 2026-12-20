@@ -18,6 +18,8 @@ npm run build            # 輸出 dist，base 為 /family/
 npm test
 ```
 
+`npm run check-assets` 會檢查禁用素材，並比對合成回放與協定測試範例是否可重產。需要重產時執行 `npm run generate-fixtures`，不需宿主或原版素材。
+
 ## 連線與回放
 
 ### Web 雙分頁
@@ -41,7 +43,7 @@ npm test
 協定由 fairyland 維護，版本見[同步副本的 `PROTOCOL_VERSION`](src/protocol/types.ts)。[同步腳本](scripts/sync-protocol.mjs)預設尋找 `../fairyland`，也可用 `FL_FAIRYLAND_DIR` 指定宿主目錄。
 
 - 檢查既有副本時執行 `npm run check-protocol`。顯示「略過」代表未執行比對。
-- 只有協定變更時才執行 `npm run sync-protocol`，請勿直接編輯副本。此版也會複製 `examples.json`，公開前須檢查差異，避免帶入私有資料。
+- 只有協定變更時才執行 `npm run sync-protocol`，腳本只從宿主同步 TypeScript 協定檔，再由 Family 的[產生器](scripts/make-replay-fixture.ts)重建合成範例。請勿手改副本或從宿主複製範例資料。
 
 ## 現在做得到的
 

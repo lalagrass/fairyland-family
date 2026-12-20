@@ -4,7 +4,7 @@ import { AutoBattler, type BattleStrategy } from '../src/battler';
 import { FamilyController } from '../src/controller';
 import { parseInput } from '../src/parse';
 import { PROTOCOL_VERSION, type PluginCommand, type PluginMessage, type StaticSkillSummary } from '../src/protocol';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { initialState, type FamilyState } from '../src/state';
 import { assert, done, suite } from './helpers';
 

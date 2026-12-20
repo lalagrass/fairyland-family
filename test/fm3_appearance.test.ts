@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import type { GameEvent } from '../src/protocol/index';
 import { FamilyController } from '../src/controller';
 import {

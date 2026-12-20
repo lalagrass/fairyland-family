@@ -1,5 +1,5 @@
 import { Window } from 'happy-dom';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION, type PluginMessage } from '../src/protocol/index';
 import { collapseAndFilterLogs, formatLogText } from '../src/log_utils';
 import { WorkNotifier, type NotificationAdapter } from '../src/notify';
@@ -182,6 +182,8 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
   // 注意測試使用完全自訂的地圖名稱「測試荒原」，驗證 D2 不依賴任何地圖名稱正則！
   villageSnap.mapId = '10001';
   villageSnap.mapName = '吉恩村';
+  // Start outside the conversation radius regardless of the demo spawn.
+  villageSnap.character = { ...villageSnap.character, x: 1260, y: 970 };
   villageSnap.exits = [
     { id: 'ex_custom', name: '荒原閘口', targetMapId: '99001', targetMapName: '測試荒原', x: 100, y: 100 },
   ];

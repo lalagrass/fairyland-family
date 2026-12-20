@@ -1,6 +1,6 @@
 import { Window } from 'happy-dom';
 import { execFileSync } from 'node:child_process';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import type { StaticAssetManifest } from '../src/protocol/index';
 import { applyMessage, initialState } from '../src/state';
 import {

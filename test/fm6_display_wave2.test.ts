@@ -1,5 +1,5 @@
 import { Window } from 'happy-dom';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION } from '../src/protocol/index';
 import { FamilyController } from '../src/controller';
 import { buildPaletteSuggestions } from '../src/dv6_palette';

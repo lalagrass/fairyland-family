@@ -15,8 +15,8 @@ function makeP4Snapshot(activeId: 'char_1' | 'char_2' | 'char_3' = 'char_1'): Sc
       characterId: 'char_1',
       name: '愛麗絲',
       level: 30,
-      mapId: '10001',
-      mapName: '吉恩村',
+      mapId: 'demo-harbor',
+      mapName: '風鈴港',
       region: { regionId: 'r-start', name: '起始村' },
       x: 3880,
       y: 3740,
@@ -32,8 +32,8 @@ function makeP4Snapshot(activeId: 'char_1' | 'char_2' | 'char_3' = 'char_1'): Sc
       characterId: 'char_2',
       name: '小石',
       level: 10,
-      mapId: '10001',
-      mapName: '吉恩村',
+      mapId: 'demo-harbor',
+      mapName: '風鈴港',
       region: { regionId: 'r-start', name: '起始村' },
       x: 3560,
       y: 3880,
@@ -49,8 +49,8 @@ function makeP4Snapshot(activeId: 'char_1' | 'char_2' | 'char_3' = 'char_1'): Sc
       characterId: 'char_3',
       name: '阿花',
       level: 10,
-      mapId: '10001',
-      mapName: '吉恩村',
+      mapId: 'demo-harbor',
+      mapName: '風鈴港',
       region: { regionId: 'r-start', name: '起始村' },
       x: 3920,
       y: 3760,
@@ -94,10 +94,10 @@ function makeP4Snapshot(activeId: 'char_1' | 'char_2' | 'char_3' = 'char_1'): Sc
       status: 'AVAILABLE',
       points: [
         {
-          id: 'gather_10001_starter_mine',
-          name: '吉恩村 採礦點#1',
-          mapId: '10001',
-          mapName: '吉恩村',
+          id: 'demo-mine',
+          name: '風鈴港 採礦點#1',
+          mapId: 'demo-harbor',
+          mapName: '風鈴港',
           x: 3560,
           y: 3880,
           skillId: 5,
@@ -270,7 +270,7 @@ suite('P4 controller: background member WorkQueue & SWITCH_VIEW_CHARACTER');
       if (targetAt === Infinity) break;
       t = Math.max(t, targetAt);
       if (nextHb <= t) {
-        push({ v: PROTOCOL_VERSION, characterId: snap.family!.activeCharacterId, ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+        push({ v: PROTOCOL_VERSION, characterId: snap.family!.activeCharacterId, ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
         nextHb = t + 900;
       }
       if (next && next.at <= t) {
@@ -279,11 +279,11 @@ suite('P4 controller: background member WorkQueue & SWITCH_VIEW_CHARACTER');
       }
     }
     t = end;
-    push({ v: PROTOCOL_VERSION, characterId: snap.family!.activeCharacterId, ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+    push({ v: PROTOCOL_VERSION, characterId: snap.family!.activeCharacterId, ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
   };
 
   ctrl.start();
-  push({ v: PROTOCOL_VERSION, characterId: 'char_1', ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+  push({ v: PROTOCOL_VERSION, characterId: 'char_1', ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
   sendEv('char_1', { type: 'GAME_STARTED', sessionId: 's1' });
   sendSnap('char_1', 'STARTED');
 
@@ -393,7 +393,7 @@ suite('WorkQueue navStartedKey + SCENE_RELOADED regression');
     after: (ms, fn) => { timers.push({ at: t + ms, fn }); },
   });
   ctrl.start();
-  push({ v: PROTOCOL_VERSION, characterId: 'char_1', ts: t, kind: 'heartbeat', sessionId: 's2', seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+  push({ v: PROTOCOL_VERSION, characterId: 'char_1', ts: t, kind: 'heartbeat', sessionId: 's2', seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
   sendEv({ type: 'GAME_STARTED', sessionId: 's2' });
   sendSnap('STARTED');
 
@@ -420,7 +420,7 @@ suite('WorkQueue navStartedKey + SCENE_RELOADED regression');
         }
       } else {
         charX = 3560; charY = 3880;
-        sendEv({ type: 'MOVED', mapId: '10001', x: 3560, y: 3880, dir: 0 });
+        sendEv({ type: 'MOVED', mapId: 'demo-harbor', x: 3560, y: 3880, dir: 0 });
       }
       sendEv({ type: 'COMMAND_COMPLETED', commandId: w, outcome: 'DONE', code: 'ARRIVED' });
     }

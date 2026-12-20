@@ -1,7 +1,7 @@
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { isSceneSnapshot, type SceneSnapshot } from '../src/protocol/index';
 import fx from '../fixtures/replay_village.json';
-import { Directory } from '../src/directory';
+import { Directory, SEED_NPCS } from '../src/directory';
 import { buildMenu } from '../src/menu';
 import { parseInput, type UiAction } from '../src/parse';
 import { assert, done, suite } from './helpers';
@@ -12,21 +12,22 @@ assert(isSceneSnapshot(village) && isSceneSnapshot(town), 'fixture snapshots are
 
 const dir = new Directory(null);
 dir.learn(village);
+dir.learn(town);
 const ctx = { findNpc: (q: string) => dir.findNpc(q), findMap: (q: string) => dir.findMap(q) };
 const goalOf = (a?: UiAction | null) => (a && a.kind === 'NAV' ? JSON.stringify(a.goal) : null);
 const cmdOf = (a?: UiAction | null) => (a && a.kind === 'COMMAND' ? a.command : null);
 
-suite('scene menu from a real snapshot');
-const menu = buildMenu(village, dir.knownElsewhere('10001'));
+suite('scene menu from a synthetic snapshot');
+const menu = buildMenu(village, dir.knownElsewhere('demo-harbor'));
 const sec = (k: string) => menu.find(m => m.key === k)!;
 assert(sec('talk').items.length > 10 && sec('talk').items.every(i => i.action?.kind === 'NAV'), '對話：NPC 清單 → 自動導航並對話');
 assert(sec('talk').items.every(i => i.action?.kind === 'NAV' && i.action.goal.kind === 'NPC' && i.action.goal.talk), '對話項目都會在抵達後對話');
-assert(sec('talk').items.some(i => i.label === '阿爾') && !sec('talk').items.some(i => i.label.includes('貓')), 'animals are not in the 對話 row');
+assert(sec('talk').items.some(i => i.label === '阿鈴') && !sec('talk').items.some(i => i.label.includes('貓')), 'animals are not in the 對話 row');
 assert(sec('animals').items.length > 0, 'animals listed separately');
 assert(sec('goto').items.length > 3 && sec('goto').items.every(i => i.action?.kind === 'NAV' && i.action.goal.kind === 'MAP'), '前往：出口 → 導航到目標地圖');
-const grocery = sec('goto').items.find(i => i.label === '雜貨店')!;
+const grocery = sec('goto').items.find(i => i.label === '紙燈店')!;
 assert(grocery.action?.kind === 'NAV' && grocery.action.goal.kind === 'MAP' && typeof grocery.action.goal.mapId === 'string', 'exit item targets the exit\'s destination map');
-const unavailMenu = buildMenu({ ...village, gatherPoints: { status: 'UNAVAILABLE', reason: 'NOT_IMPLEMENTED', points: [] }, nearbyGatherPoints: undefined }, dir.knownElsewhere('10001'));
+const unavailMenu = buildMenu({ ...village, gatherPoints: { status: 'UNAVAILABLE', reason: 'NOT_IMPLEMENTED', points: [] }, nearbyGatherPoints: undefined }, dir.knownElsewhere('demo-harbor'));
 const unavailSec = (k: string) => unavailMenu.find(m => m.key === k)!;
 assert(unavailSec('gather').items.length === 0 && unavailSec('gather').emptyText.includes('尚未提供'), '採集：UNAVAILABLE 時仍明說');
 assert(unavailSec('nearby').items.length === 0 && unavailSec('nearby').emptyText.includes('尚未提供'), '附近可採：同上');
@@ -38,9 +39,9 @@ const fx6Village: SceneSnapshot = {
     points: [
       {
         id: 'gather_10001_starter_mine',
-        name: '吉恩村 採礦點#1',
-        mapId: '10001',
-        mapName: '吉恩村',
+        name: '風鈴港 採礦點#1',
+        mapId: 'demo-harbor',
+        mapName: '風鈴港',
         x: 3560,
         y: 3880,
         skillId: 5,
@@ -79,7 +80,7 @@ const fx6Village: SceneSnapshot = {
     },
   ],
 };
-const fx6Menu = buildMenu(fx6Village, dir.knownElsewhere('10001'));
+const fx6Menu = buildMenu(fx6Village, dir.knownElsewhere('demo-harbor'));
 assert(fx6Menu.find(m => m.key === 'gather')!.items.some(i => i.label.includes('青銅礦') && i.action?.kind === 'QUEUE_GATHER'), 'FX6 採集選單列出材料動作');
 assert(fx6Menu.find(m => m.key === 'nearby')!.items.some(i => i.label === '白楊木' && i.action?.kind === 'QUEUE_GATHER'), 'FX6 附近可採列出跨圖材料');
 const pg = parseInput('採集 青銅礦 2', fx6Village, ctx);
@@ -90,24 +91,25 @@ const pc = parseInput('製作 青銅塊 2', fx6Village, ctx);
 assert(pc.ok && pc.action.kind === 'QUEUE_CRAFT' && pc.action.recipeId === 20901 && pc.action.count === 2, '製作 青銅塊 2 解析為 QUEUE_CRAFT');
 const ps = parseInput('停止工作', fx6Village, ctx);
 assert(ps.ok && ps.action.kind === 'QUEUE_STOP', '停止工作 解析為 QUEUE_STOP');
-assert(sec('known').items.some(i => i.label === '村長傑夫' && i.hint === '市鎮中心'), '已知地點：預設就知道村長傑夫在市鎮中心');
+assert(sec('known').items.some(i => i.label === SEED_NPCS[0].name && i.hint === SEED_NPCS[0].mapName), '原有的預設提示仍存在');
+assert(sec('known').items.some(i => i.label === '燈塔長小滿' && i.hint === '星燈廣場'), '已知地點：看過後知道燈塔長小滿在星燈廣場');
 assert(buildMenu(ex.snapshot.snapshot as SceneSnapshot).length === 6, 'example snapshot builds a menu too');
 dir.learn(town);
-const townMenu = buildMenu(town, dir.knownElsewhere('20010'));
-assert(townMenu.find(m => m.key === 'talk')!.items.some(i => i.label === '村長傑夫'), 'town center menu lists 村長傑夫');
+const townMenu = buildMenu(town, dir.knownElsewhere('demo-square'));
+assert(townMenu.find(m => m.key === 'talk')!.items.some(i => i.label === '燈塔長小滿'), 'town center menu lists 燈塔長小滿');
 
 suite('free text -> the same actions as the menu');
 const act = (t: string, snap: SceneSnapshot | null = town) => { const r = parseInput(t, snap, ctx); return r.ok ? r.action : null; };
-const chiefItem = townMenu.find(m => m.key === 'talk')!.items.find(i => i.label === '村長傑夫')!;
-assert(goalOf(act('前往 村長')) === goalOf(chiefItem.action), '前往 村長 == clicking 村長傑夫 (navigate + talk)');
-assert(goalOf(act('對話　村長傑夫')) === goalOf(chiefItem.action), '全形空白也可');
-assert(goalOf(act('去 村長')) === goalOf(chiefItem.action), '去 村長');
-assert(cmdOf(act('talk 村長傑夫'))?.type === 'TALK_TO_NPC', 'talk <名> = raw TALK_TO_NPC (no walking)');
-const g = parseInput('前往 雜貨店', village, ctx);
-assert(g.ok && goalOf(g.action) === goalOf(sec('goto').items.find(i => i.label === '雜貨店')!.action), '前往 <出口名> == clicking the exit');
-const cross = parseInput('前往 村長', village, ctx);
-assert(cross.ok && cross.action.kind === 'NAV' && cross.action.goal.kind === 'NPC' && cross.action.goal.query === '村長傑夫', '前往 村長 from the village resolves through the directory (cross-map)');
-assert(JSON.stringify(cmdOf(act('走到 1000 700'))) === JSON.stringify({ type: 'WALK_TO', mapId: '20010', x: 1000, y: 700 }), '走到 x y');
+const chiefItem = townMenu.find(m => m.key === 'talk')!.items.find(i => i.label === '燈塔長小滿')!;
+assert(goalOf(act('前往 燈塔長')) === goalOf(chiefItem.action), '前往 燈塔長 == clicking 燈塔長小滿 (navigate + talk)');
+assert(goalOf(act('對話　燈塔長小滿')) === goalOf(chiefItem.action), '全形空白也可');
+assert(goalOf(act('去 燈塔長')) === goalOf(chiefItem.action), '去 燈塔長');
+assert(cmdOf(act('talk 燈塔長小滿'))?.type === 'TALK_TO_NPC', 'talk <名> = raw TALK_TO_NPC (no walking)');
+const g = parseInput('前往 紙燈店', village, ctx);
+assert(g.ok && goalOf(g.action) === goalOf(sec('goto').items.find(i => i.label === '紙燈店')!.action), '前往 <出口名> == clicking the exit');
+const cross = parseInput('前往 燈塔長', village, ctx);
+assert(cross.ok && cross.action.kind === 'NAV' && cross.action.goal.kind === 'NPC' && cross.action.goal.query === '燈塔長小滿', '前往 燈塔長 from the village resolves through the directory (cross-map)');
+assert(JSON.stringify(cmdOf(act('走到 1000 700'))) === JSON.stringify({ type: 'WALK_TO', mapId: 'demo-square', x: 1000, y: 700 }), '走到 x y');
 assert(JSON.stringify(cmdOf(act('接任務 1'))) === JSON.stringify({ type: 'ACCEPT_QUEST', questId: 1 }), '接任務');
 assert(JSON.stringify(cmdOf(act('買 50001 3'))) === JSON.stringify({ type: 'BUY_ITEM', itemId: 50001, count: 3 }), '買 id 數量');
 assert(JSON.stringify(cmdOf(act('賣 100000'))) === JSON.stringify({ type: 'SELL_ITEM', itemId: 100000, count: 1 }), '賣 id');
@@ -127,7 +129,7 @@ assert(act('停止導航', null)?.kind === 'NAV_CANCEL', '停止導航');
 for (const bad of ['', '飛 天上', '走到 abc', '接任務', '前往', '前往 不存在的人', '對話 不存在的人', '策略 亂來']) {
   assert(!parseInput(bad, town, ctx).ok, `rejects "${bad}" with an explanation`);
 }
-assert(!parseInput('前往 阿爾', null).ok, 'name lookups need a snapshot or a directory');
+assert(!parseInput('前往 阿鈴', null).ok, 'name lookups need a snapshot or a directory');
 const ambiguous = parseInput('對話 阿', village, ctx);
 assert(!ambiguous.ok && ambiguous.error.includes('多個'), 'ambiguous names list candidates');
 const wf = parseInput('走到 100 200', village, { mapId: 'FIELD_MEADOW' });

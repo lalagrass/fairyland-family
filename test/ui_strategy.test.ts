@@ -1,5 +1,5 @@
 import { Window } from 'happy-dom';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { applyMessage, initialState } from '../src/state';
 import { PROTOCOL_VERSION } from '../src/protocol/index';
 import { assert, done, suite } from './helpers';
@@ -115,20 +115,20 @@ snapWithQuests.snapshot.activity.battle = {
 };
 snapWithQuests.snapshot.quests = [
   {
-    questId: 13,
-    title: '[重建示範] 佛洛的南綠野警戒巡邏',
-    npcId: 'npc_10001_02_佛洛',
-    npcName: '佛洛',
+    questId: 990213,
+    title: '[重建示範] 阿鈴的雲園警戒巡邏',
+    npcId: 'demo-person-1',
+    npcName: '阿鈴',
     minLevel: 1,
     status: 'READY',
     objectives: [
       {
         type: 'KILL_MONSTERS',
-        description: '於吉恩村外圍草地討伐魔物 (2場)',
+        description: '於風鈴港外圍草地討伐魔物 (2場)',
         current: 2,
         required: 2,
         met: true,
-        targetMaps: [{ mapId: '10004', mapName: '吉恩村南綠野', reason: 'ENCOUNTER_AREA', x: 640, y: 640 }],
+        targetMaps: [{ mapId: 'demo-park', mapName: '風鈴港雲園', reason: 'ENCOUNTER_AREA', x: 640, y: 640 }],
       },
     ],
     rewardExp: 180,

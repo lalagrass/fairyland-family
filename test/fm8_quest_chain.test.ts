@@ -1,4 +1,4 @@
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION, type PluginMessage } from '../src/protocol/index';
 import { FamilyController } from '../src/controller';
 import { navBlockedByWindow } from '../src/automation/modules/questChainModule';

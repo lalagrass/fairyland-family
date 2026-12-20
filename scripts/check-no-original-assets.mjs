@@ -40,6 +40,14 @@ function walk(dir) {
 }
 
 walk(ROOT);
+if (fs.existsSync(path.join(ROOT, 'src/protocol/examples.json'))) {
+  violations.push('協定副本不可包含宿主測試資料，請重新同步');
+}
+for (const file of fs.readdirSync(path.join(ROOT, 'fixtures'))) {
+  if (!['protocol_examples.json', 'replay_village.json'].includes(file)) {
+    violations.push('fixtures 僅接受可重產的合成資料');
+  }
+}
 
 if (violations.length > 0) {
   console.error('[check-no-original-assets] 檢查失敗：');
