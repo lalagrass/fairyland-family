@@ -31,7 +31,7 @@ suite('F37: 儀表板只顯示宿主回報的值');
   assert(/data-testid="leveling-gold">無法取得（宿主尚未驗證這個欄位）/.test(out), '宿主回 unavailable 顯示「無法取得」，不自算');
   assert(/data-testid="leveling-deaths">2</.test(out), '倒下次數＝宿主停手次數裡的倒下代碼加總');
   assert(out.includes('回診治療逾時（hospital_heal_timeout）'), '回診失敗原因附中文');
-  assert(/data-testid="leveling-rescues">無法取得/.test(out), '宿主沒回救援累計就顯示無法取得');
+  assert(/data-testid="leveling-rescues">無法取得/.test(out), '宿主沒回救援累計（舊橋接）就顯示無法取得');
   assert(!/<button|<input|<select/.test(out), '沒有任何控制元件');
 }
 
@@ -63,10 +63,38 @@ suite('F37: 沒有資料的情形');
   assert(!levelingDashboardModel({ leveling: null }).started, 'model.started=false');
 }
 
-suite('F37: 等級帶練功區表不自補數值');
+const rescues = (over: Record<string, unknown> = {}) => ({ state: 'ok', trips: 5, ok: 3, failed: 2, lastStopReason: 'hospital_heal_timeout', stopReasons: { hospital_heal_timeout: 2 }, ...over });
+const table = (over: Record<string, unknown> = {}) => ({
+  state: 'ok', source: 'fake.json', seed: 1, rule: '虛構規則', levelRange: [1, 4],
+  bands: [{ minLevel: 1, maxLevel: 2, mapId: 'm-a', areaIndex: 1, fallback: false }, { minLevel: 3, maxLevel: 4, mapId: 'm-b', areaIndex: 2, fallback: true }],
+  zones: [{ mapId: 'm-a', areaIndex: 1, minMobLevel: 1, maxMobLevel: 2 }, { mapId: 'm-b', areaIndex: 2, minMobLevel: 3, maxMobLevel: 5 }], ...over,
+});
+
+suite('F37: 救援累計讀宿主 rescues');
 {
-  const out = html({ ...base, leveling: leveling() });
-  assert(/data-testid="leveling-zones"/.test(out) && out.includes('不自己補數值') && !/<table|<tr/.test(out), '宿主沒提供就只說明，不畫數字表');
+  const out = html({ ...base, leveling: leveling({ rescues: rescues() }) });
+  assert(/data-testid="leveling-rescues">5 趟（成功 3、失敗 2），最近一次失敗：回診治療逾時（hospital_heal_timeout）</.test(out), '救援累計照宿主的 trips／ok／failed／lastStopReason');
+  const none = html({ ...base, leveling: leveling({ rescues: rescues({ trips: 0, ok: 0, failed: 0, lastStopReason: null, stopReasons: {} }) }) });
+  assert(/data-testid="leveling-rescues">0 趟（成功 0、失敗 0）</.test(none), '0 趟照實顯示，不當作無法取得');
+  const bad = html({ ...base, leveling: leveling({ rescues: { state: 'ok', trips: 'x' } }) });
+  assert(/data-testid="leveling-rescues">無法取得/.test(bad), '形狀不對當作無法取得');
+}
+
+suite('F37: 等級帶練功區表讀宿主 zoneTable');
+{
+  const out = html({ ...base, leveling: leveling({ zoneTable: table() }) });
+  assert(/data-testid="leveling-zones-table"/.test(out), 'state ok 畫出等級帶表');
+  assert(out.includes('<td>1–2</td><td>m-a 區 1</td><td>1–2</td>'), '等級帶、區、怪物等級範圍照宿主');
+  assert(out.includes('<td>3–4</td><td>m-b 區 2（宿主標為退路）</td><td>3–5</td>'), 'fallback 照宿主標示');
+  assert(out.includes('虛構規則') && !out.includes('不自己補數值'), '附宿主的規則說明');
+  const miss = html({ ...base, leveling: leveling({ zoneTable: { state: 'unavailable', reason: 'missing' } }) });
+  assert(miss.includes('無法取得：宿主端沒有練功區表檔案（missing）') && !/<table/.test(miss), 'unavailable 顯示宿主的原因，不畫表');
+  const odd = html({ ...base, leveling: leveling({ zoneTable: { state: 'unavailable', reason: 'new_code' } }) });
+  assert(odd.includes('無法取得：new_code'), '不認得的原因原樣顯示');
+  const old = html({ ...base, leveling: leveling() });
+  assert(old.includes('無法取得：宿主沒有回報練功區表') && !/<table/.test(old), '舊橋接沒有 zoneTable 欄位');
+  const noZone = html({ ...base, leveling: leveling({ zoneTable: table({ zones: [] }) }) });
+  assert(noZone.includes('<td>1–2</td><td>m-a 區 1</td><td>無法取得</td>'), '對不到區就無法取得，不自算');
 }
 
 done();

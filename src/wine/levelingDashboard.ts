@@ -27,7 +27,21 @@ export interface LevelingStatus {
   exp: LevelingField;
   gold: LevelingField;
   stopReasons: Record<string, number>;
+  /** 宿主 `/status.leveling.rescues`（累計）；舊橋接沒有就是 null。 */
+  rescues: LevelingRescues | null;
+  /** 宿主 `/status.leveling.zoneTable`；舊橋接沒有就是 null。 */
+  zoneTable: ZoneTableStatus | null;
 }
+
+export interface LevelingRescues {
+  trips: number; ok: number; failed: number; lastStopReason: string | null; stopReasons: Record<string, number>;
+}
+
+export interface ZoneBand { minLevel: number; maxLevel: number; mapId: string; areaIndex: number; fallback: boolean }
+export interface ZoneInfo { mapId: string; areaIndex: number; minMobLevel: number | null; maxMobLevel: number | null }
+export type ZoneTableStatus =
+  | { state: 'ok'; rule: string | null; levelRange: [number, number] | null; bands: ZoneBand[]; zones: ZoneInfo[] }
+  | { state: 'unavailable'; reason: string | null };
 
 export interface HospitalTripStatus {
   running: boolean;
@@ -48,19 +62,53 @@ export function parseLevelingField(raw: unknown): LevelingField {
   };
 }
 
+function parseCounts(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (isRec(raw)) for (const [code, n] of Object.entries(raw)) { const v = num(n); if (v !== null && v > 0) out[code] = v; }
+  return out;
+}
+
+/** 缺欄位或形狀不對（舊橋接）回 null；`state` 不是 ok 也當作沒有。 */
+export function parseRescues(raw: unknown): LevelingRescues | null {
+  if (!isRec(raw) || raw.state !== 'ok') return null;
+  const trips = num(raw.trips), ok = num(raw.ok), failed = num(raw.failed);
+  if (trips === null || ok === null || failed === null) return null;
+  return { trips, ok, failed, lastStopReason: str(raw.lastStopReason), stopReasons: parseCounts(raw.stopReasons) };
+}
+
+/** 宿主 `zoneTable`：`ok` 原樣帶出等級帶與區的等級範圍；`unavailable` 帶宿主的 reason；其他形狀當作沒有。 */
+export function parseZoneTable(raw: unknown): ZoneTableStatus | null {
+  if (!isRec(raw)) return null;
+  if (raw.state === 'unavailable') return { state: 'unavailable', reason: str(raw.reason) };
+  if (raw.state !== 'ok' || !Array.isArray(raw.bands)) return null;
+  const bands: ZoneBand[] = [];
+  for (const b of raw.bands) {
+    if (!isRec(b)) continue;
+    const minLevel = num(b.minLevel), maxLevel = num(b.maxLevel), areaIndex = num(b.areaIndex), mapId = str(b.mapId);
+    if (minLevel === null || maxLevel === null || areaIndex === null || !mapId) continue;
+    bands.push({ minLevel, maxLevel, mapId, areaIndex, fallback: b.fallback === true });
+  }
+  const zones: ZoneInfo[] = [];
+  if (Array.isArray(raw.zones)) {
+    for (const z of raw.zones) {
+      if (!isRec(z)) continue;
+      const mapId = str(z.mapId), areaIndex = num(z.areaIndex);
+      if (mapId && areaIndex !== null) zones.push({ mapId, areaIndex, minMobLevel: num(z.minMobLevel), maxMobLevel: num(z.maxMobLevel) });
+    }
+  }
+  const lr = Array.isArray(raw.levelRange) && raw.levelRange.length === 2 ? raw.levelRange.map(num) : null;
+  const levelRange = lr && lr[0] !== null && lr[1] !== null ? [lr[0], lr[1]] as [number, number] : null;
+  return { state: 'ok', rule: str(raw.rule), levelRange, bands, zones };
+}
+
 /** `/status.leveling`；不是物件（宿主還沒開始統計是 null）就回 null。 */
 export function parseLeveling(raw: unknown): LevelingStatus | null {
   if (!isRec(raw)) return null;
-  const reasons: Record<string, number> = {};
-  if (isRec(raw.stopReasons)) {
-    for (const [code, n] of Object.entries(raw.stopReasons)) {
-      const v = num(n);
-      if (v !== null && v > 0) reasons[code] = v;
-    }
-  }
+  const reasons = parseCounts(raw.stopReasons);
   return {
     id: str(raw.id), active: raw.active === true, activeSeconds: num(raw.activeSeconds), battles: num(raw.battles),
     battlesPerHour: num(raw.battlesPerHour), exp: parseLevelingField(raw.exp), gold: parseLevelingField(raw.gold), stopReasons: reasons,
+    rescues: parseRescues(raw.rescues), zoneTable: parseZoneTable(raw.zoneTable),
   };
 }
 
@@ -124,6 +172,35 @@ export function describeHospitalTrip(t: HospitalTripStatus | null): string {
   return '尚未回診';
 }
 
+const ZONE_REASONS: Record<string, string> = { missing: '宿主端沒有練功區表檔案', invalid: '宿主端的練功區表檔案無法讀取' };
+
+export function describeRescues(r: LevelingRescues | null): string {
+  if (!r) return `${UNAVAILABLE_TEXT}（宿主沒有回報救援累計）`;
+  const last = r.lastStopReason ? `，最近一次失敗：${describeLevelingStop(r.lastStopReason)}` : '';
+  return `${r.trips} 趟（成功 ${r.ok}、失敗 ${r.failed}）${last}`;
+}
+
+export interface ZoneBandRow { key: string; levels: string; zone: string; mobLevels: string; fallback: boolean }
+export type ZoneTableModel =
+  | { state: 'ok'; rule: string | null; rows: ZoneBandRow[] }
+  | { state: 'unavailable'; text: string };
+
+/** 宿主給什麼就列什麼：等級帶、地圖與區編號；區的怪物等級範圍只是用 mapId＋areaIndex 對宿主的 zones，不計算。 */
+export function zoneTableModel(t: ZoneTableStatus | null): ZoneTableModel {
+  if (!t) return { state: 'unavailable', text: `${UNAVAILABLE_TEXT}：宿主沒有回報練功區表。` };
+  if (t.state === 'unavailable') {
+    const why = t.reason ? (ZONE_REASONS[t.reason] ? `${ZONE_REASONS[t.reason]}（${t.reason}）` : t.reason) : '宿主沒有說明原因';
+    return { state: 'unavailable', text: `${UNAVAILABLE_TEXT}：${why}` };
+  }
+  const rows = t.bands.map((b, i) => {
+    const z = t.zones.find(x => x.mapId === b.mapId && x.areaIndex === b.areaIndex);
+    const mobLevels = z && z.minMobLevel !== null && z.maxMobLevel !== null ? `${z.minMobLevel}–${z.maxMobLevel}` : UNAVAILABLE_TEXT;
+    const levels = b.minLevel === b.maxLevel ? String(b.minLevel) : `${b.minLevel}–${b.maxLevel}`;
+    return { key: `${i}-${b.mapId}-${b.areaIndex}`, levels, zone: `${b.mapId} 區 ${b.areaIndex}`, mobLevels, fallback: b.fallback };
+  });
+  return { state: 'ok', rule: t.rule, rows };
+}
+
 export interface DashboardRow { key: string; label: string; value: string }
 
 export interface LevelingDashboardModel {
@@ -133,6 +210,8 @@ export interface LevelingDashboardModel {
   started: boolean;
   rows: DashboardRow[];
   stops: Array<{ code: string; text: string; count: number }>;
+  /** 宿主 `zoneTable` 的顯示模型。 */
+  zoneTable: ZoneTableModel;
 }
 
 export interface DashboardInput {
@@ -154,12 +233,12 @@ function zoneText(input: DashboardInput): string {
 }
 
 export function levelingDashboardModel(input: DashboardInput): LevelingDashboardModel {
-  if (input.leveling === undefined) return { supported: false, started: false, rows: [], stops: [] };
+  if (input.leveling === undefined) return { supported: false, started: false, rows: [], stops: [], zoneTable: zoneTableModel(null) };
   const lv = parseLeveling(input.leveling);
   const trip = parseHospitalTrip(input.hospitalTrip);
   const zone: DashboardRow = { key: 'zone', label: '目前練功區', value: zoneText(input) };
   const tripRow: DashboardRow = { key: 'trip', label: '救援（回診）', value: describeHospitalTrip(trip) };
-  if (!lv) return { supported: true, started: false, rows: [zone, tripRow], stops: [] };
+  if (!lv) return { supported: true, started: false, rows: [zone, tripRow], stops: [], zoneTable: zoneTableModel(null) };
   const stops = Object.entries(lv.stopReasons)
     .map(([code, count]) => ({ code, text: describeLevelingStop(code), count }))
     .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
@@ -177,8 +256,9 @@ export function levelingDashboardModel(input: DashboardInput): LevelingDashboard
       { key: 'activeSeconds', label: '練級時間', value: formatActiveSeconds(lv.activeSeconds) },
       { key: 'deaths', label: '倒下次數', value: String(deaths) },
       tripRow,
-      { key: 'rescues', label: '救援次數', value: `${UNAVAILABLE_TEXT}（宿主只回報最近一趟，沒有累計）` },
+      { key: 'rescues', label: '救援次數', value: describeRescues(lv.rescues) },
     ],
     stops,
+    zoneTable: zoneTableModel(lv.zoneTable),
   };
 }

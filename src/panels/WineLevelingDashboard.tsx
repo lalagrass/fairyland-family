@@ -1,6 +1,6 @@
 import React from 'react';
 import type { WineBridgeSnapshot } from '../wine/wineBridgeClient';
-import { UNAVAILABLE_TEXT, levelingDashboardModel } from '../wine/levelingDashboard';
+import { levelingDashboardModel } from '../wine/levelingDashboard';
 
 /**
  * F37 (#143)：練級儀表板。唯讀：沒有任何按鈕，也不送任何請求；數字只顯示橋接 `/status.leveling`／`hospitalTrip` 回的值。
@@ -39,7 +39,21 @@ export function WineLevelingDashboard({ snap, connected }: { snap: WineBridgeSna
         )}
         <div data-testid="leveling-zones">
           <strong>等級帶練功區</strong>
-          <div className="muted">{`${UNAVAILABLE_TEXT}：宿主的 /status 尚未提供練功區巡檢結果，這裡不自己補數值。`}</div>
+          {model.zoneTable.state === 'unavailable'
+            ? <div className="muted" data-testid="leveling-zones-unavailable">{model.zoneTable.text}</div>
+            : (
+              <>
+                {model.zoneTable.rule && <div className="muted" data-testid="leveling-zones-rule">{model.zoneTable.rule}</div>}
+                <table data-testid="leveling-zones-table">
+                  <thead><tr><th>角色等級</th><th>練功區</th><th>怪物等級</th></tr></thead>
+                  <tbody>
+                    {model.zoneTable.rows.map(r => (
+                      <tr key={r.key}><td>{r.levels}</td><td>{r.fallback ? `${r.zone}（宿主標為退路）` : r.zone}</td><td>{r.mobLevels}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
         </div>
       </>
     );
