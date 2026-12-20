@@ -528,7 +528,7 @@ export class FamilyController {
 
   start(): void {
     this.state = addLog(this.state, '系統', `傳輸：${this.transport.name}`, this.now());
-    this.transport.start(raw => this.receive(raw));
+    this.transport.start(raw => this.receive(raw), () => this.disconnected());
     this.emit();
   }
 
@@ -537,7 +537,44 @@ export class FamilyController {
     this.transport.stop();
   }
 
+  private disconnected(): void {
+    const now = this.now();
+    const previous = this.state;
+    const reason = '連線中斷，請核對角色與操作結果後再繼續';
+    this.lastRequestedSession = null;
+    this.lastStatus = 'STOPPED';
+    this.lastViewedId = null;
+    this.lastTrackedCharacterId = null;
+    this.agentQueue.length = 0;
+    this.pendingLaneQuests.clear();
+    this.observerSnapshotRequests.clear();
+    this.observerRequestTimes.clear();
+    this.watchedStates.clear();
+    this.viewLoan = null;
+    this.state = { ...initialState(), log: previous.log, logSeq: previous.logSeq };
+    for (const [commandId, entry] of Object.entries({ ...previous.inflight, ...previous.pending })) {
+      this.state = addLog(this.state, '結果', `結果待確認：${entry.label}`, now, { commandId, level: 'warn' });
+    }
+    this.state = addLog(this.state, '連線', reason, now, { level: 'warn' });
+    for (const rec of this.dispatchStore.all()) {
+      if (rec.characterId === previous.characterId && (rec.phase === 'RUNNING' || rec.phase === 'PAUSED')) {
+        this.dispatcher.stop(rec.characterId, 'DISCONNECTED', reason);
+      }
+    }
+    // A standalone work queue is not necessarily owned by a dispatch.
+    // Cancel its scheduled step as well as the pending navigation callbacks.
+    if (previous.characterId) {
+      this.lanes.get(previous.characterId)?.stop(reason);
+      this.lanes.delete(previous.characterId);
+      const queue = this.queues.get(previous.characterId) ?? this.queue;
+      if (queue.isActive()) queue.stop('USER_STOPPED', reason);
+    }
+    this.automation.stopAll();
+    this.emit();
+  }
+
   status(): 'RUNNING' | 'STOPPED' {
+    if (this.transport.ready?.() === false) return 'STOPPED';
     return connectionStatus(this.state, this.now());
   }
 
@@ -802,13 +839,15 @@ export class FamilyController {
     if (recap) this.latestRecap = recap;
     if (this.state.characterId && this.state.characterId !== this.lastTrackedCharacterId) {
       this.lastTrackedCharacterId = this.state.characterId;
-      const saved = this.strategyStore.snapshotAll()[this.state.characterId];
+      const saved = this.transport.ready
+        ? this.strategyStore.get(this.state.characterId)
+        : this.strategyStore.snapshotAll()[this.state.characterId];
       if (saved) this.battler.setStrategy(saved.battleStrategy);
     }
     if (isPluginMessage(raw)) {
       if (isStaticDataMessage(raw)) {
         this.directory.learnPortalGraph(raw.staticData.portalGraph);
-        this.syncBridgeBattlePolicy();
+        if (!this.transport.ready) this.syncBridgeBattlePolicy();
       }
       if (raw.kind === 'snapshot') {
         this.directory.learn(raw.snapshot, this.state.staticData?.portalGraph);
@@ -971,6 +1010,7 @@ export class FamilyController {
 
   /** 定時呼叫：心跳逾時要靠時間才會變成「遊戲未執行」，同時推動進行中的任務循環。 */
   tick(): void {
+    this.transport.expireIfStale?.();
     this.afterChange(this.now());
     this.syncViewOwnership();
     this.settleViewLoan();
@@ -994,14 +1034,15 @@ export class FamilyController {
   }
 
   private afterChange(now: number): void {
-    const st = connectionStatus(this.state, now);
+    const st = this.transport.ready?.() === false ? 'STOPPED' : connectionStatus(this.state, now);
     if (st !== this.lastStatus) {
       this.lastStatus = st;
       if (st === 'STOPPED') this.state = addLog(this.state, '連線', '遊戲未執行', now, { level: 'warn' });
     }
     if (st === 'RUNNING' && this.state.sessionId && this.lastRequestedSession !== this.state.sessionId && this.state.phase === 'PLAYING') {
-      const needStatic = this.lastRequestedSession === null || !this.state.staticData;
+      const needStatic = !this.state.staticData || (!this.transport.ready && this.lastRequestedSession === null);
       this.lastRequestedSession = this.state.sessionId;
+      if (this.transport.ready) this.syncBridgeBattlePolicy();
       this.emit();
       this.send(needStatic ? { type: 'REQUEST_SNAPSHOT', includeStatic: true } : { type: 'REQUEST_SNAPSHOT' }, '要求快照（連線）');
       this.pollMultiViewSnapshots();
@@ -1036,6 +1077,11 @@ export class FamilyController {
       this.emit();
       return null;
     }
+    if (this.transport.canSend?.(msg) === false) {
+      this.state = addLog(this.state, '系統', `角色或通道能力不符，未送出：${label}`, now, { level: 'warn' });
+      this.emit();
+      return null;
+    }
     this.state = applySent(this.state, msg, label, now, expect);
     this.sendDepth++;
     try {
@@ -1059,6 +1105,10 @@ export class FamilyController {
 
   /** 選單按鈕與文字輸入共用的執行入口；回傳錯誤文字（無法執行）或 null。 */
   perform(action: UiAction): string | null {
+    if (this.transport.ready && this.status() !== 'RUNNING' && [
+      'COMMAND', 'NAV', 'QUEUE_GATHER', 'QUEUE_CRAFT', 'QUEST_AUTO', 'QUEST_ASSIGN',
+      'QUEST_CHAIN_START', 'QUEST_CHAIN_RESUME', 'DISPATCH_ASSIGN',
+    ].includes(action.kind)) return '連線尚未就緒，請確認角色與快照後再操作';
     if (action.kind === 'COMMAND') {
       const target = action.targetCharacterId ?? this.state.characterId;
       if (action.command.type === 'SWITCH_VIEW_CHARACTER') {

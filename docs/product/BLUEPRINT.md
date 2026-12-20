@@ -72,6 +72,7 @@ G1 是早期用單一角色比對 Web 遊戲與 Family 操作的驗收關卡。�
 
 ### 2.3 指令與驗收【定案】
 
+- **Wine 斷線或心跳逾時即停工**，只允許暫存讀取請求。新連線收到有效心跳、Wine 能力宣告和相符的角色快照後，才接受宿主支援的變更指令。操作結果不明時由玩家核對。切換角色時載入該角色的策略，未設定則回到手動模式。
 - **指令**：family 送 fairyland 的單步原子指令（帶 `commandId` 與 `characterId`），同圖走路與圖內尋路由 fairyland 處理；跨圖導航、行動佇列、複合工作排程與任務鏈由 family 拆成原子指令逐條派發。文字輸入與可點擊的選單產生同一份指令。
 - **Web 與 Wine 共用[外掛協定](../../src/protocol/types.ts)**。Web 用同源 `BroadcastChannel`，Wine 用本機 WebSocket `/plugin`。`staticData.capabilities` 宣告宿主種類、支援的指令、可讀欄位與戰鬥執行方式。§2.2 的多角色派工與佇列恢復說明只適用於 Web。
 - **驗收**：單角色對照（G1）與多角色派工（F2）已通過。現在的驗收標準是 fairyland 的吉恩黃金流程（`golden:mac` 會跑 `plugin_quest_chain_check`，含 family 自動化），加上本 repo 的單元測試；每個 milestone 只做最小驗收（單元測試＋一次約 5 分鐘 headless 實跑）。
