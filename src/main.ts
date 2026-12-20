@@ -4,7 +4,8 @@ import { FamilyController } from './controller';
 import { BroadcastTransport } from './transport/broadcast';
 import { WineTransport } from './transport/wine';
 import type { Transport } from './transport/types';
-import { DEFAULT_BRIDGE_URL } from './wine/wineBridgeClient';
+import { DEFAULT_BRIDGE_URL, WineBridgeClient } from './wine/wineBridgeClient';
+import { bridgeClientResource, installPageLifecycle } from './lifecycle';
 import { mountUi } from './ui';
 import type { ReplayFixture } from './transport/replay';
 
@@ -28,6 +29,7 @@ async function createTransport(): Promise<{ transport: Transport; mode: string }
 
 const { transport, mode } = await createTransport();
 const root = document.getElementById('app')!;
+const wineClient = new WineBridgeClient();
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const ui = mountUi(root, mode, action => controller.perform(action), text => controller.parseAndSend(text));
 const controller = new FamilyController(transport, {
@@ -54,9 +56,10 @@ const controller = new FamilyController(transport, {
     modules: controller.automation.list().map(m => ({ id: m.id, label: m.label })),
     characterStates: controller.characterStates(),
     setMultiViewWatch: (charIds, focusId) => controller.setMultiViewWatch(charIds, focusId),
+    wineClient,
   }),
 });
 controller.start();
-setInterval(() => controller.tick(), 500);
-window.addEventListener('pagehide', () => controller.stop());
+// F40：離開頁面停計時器與連線；從往返快取回來只重連、重新核對，不重送操作（見 lifecycle.ts）。
+installPageLifecycle({ target: window, controller, resources: [bridgeClientResource(wineClient)] });
 (window as unknown as { __family: unknown }).__family = { controller };

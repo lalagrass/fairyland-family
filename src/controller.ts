@@ -118,6 +118,8 @@ export class FamilyController {
   private sendDepth = 0;
   private agentQueue: PluginMessage[] = [];
 
+  private suspended = false;
+
   constructor(private transport: Transport, private opts: ControllerOptions = {}) {
     this.now = opts.now ?? (() => Date.now());
     this.after = opts.after ?? ((ms, fn) => setTimeout(fn, ms));
@@ -529,7 +531,8 @@ export class FamilyController {
 
   start(): void {
     this.state = addLog(this.state, '系統', `傳輸：${this.transport.name}`, this.now());
-    this.transport.start(raw => this.receive(raw), () => this.disconnected());
+    this.suspended = false;
+    this.transport.start(raw => this.receive(raw), () => { if (!this.suspended) this.disconnected(); });
     this.emit();
   }
 
@@ -538,10 +541,34 @@ export class FamilyController {
     this.transport.stop();
   }
 
-  private disconnected(): void {
+  /**
+   * F40 (#147)：頁面離開（pagehide，含進往返快取）。先照斷線處理（停工、清除角色與快照、把未回覆的操作記成「結果待確認」），
+   * 再關傳輸通道；重複呼叫無效。回到頁面時用 `resume()`。
+   */
+  suspend(): void {
+    if (this.suspended) return;
+    this.disconnected('頁面離開，連線已停止；請核對角色與操作結果後再繼續');
+    this.suspended = true;
+    this.transport.stop();
+  }
+
+  /**
+   * F40 (#147)：從往返快取回來（pageshow.persisted）。只重開傳輸通道，之後走一般重連流程（確認心跳、角色與新快照）。
+   * 不重送任何指令、不恢復已停的工作；沒有先 `suspend()` 就什麼都不做。
+   */
+  resume(): void {
+    if (!this.suspended) return;
+    this.suspended = false;
+    this.state = addLog(this.state, '連線', '回到頁面：重新連線並核對角色與快照；先前未確認的操作不會重送', this.now());
+    this.transport.start(raw => this.receive(raw), () => { if (!this.suspended) this.disconnected(); });
+    this.emit();
+  }
+
+  isSuspended(): boolean { return this.suspended; }
+
+  private disconnected(reason = '連線中斷，請核對角色與操作結果後再繼續'): void {
     const now = this.now();
     const previous = this.state;
-    const reason = '連線中斷，請核對角色與操作結果後再繼續';
     this.lastRequestedSession = null;
     this.lastStatus = 'STOPPED';
     this.lastViewedId = null;
@@ -761,6 +788,7 @@ export class FamilyController {
   }
 
   private receive(raw: unknown): void {
+    if (this.suspended) return;
     const now = this.now();
     // Reject before consuming observer replies or forwarding to queues and agents.
     const version = (raw as { v?: unknown } | null)?.v;
@@ -1018,6 +1046,7 @@ export class FamilyController {
 
   /** 定時呼叫：心跳逾時要靠時間才會變成「遊戲未執行」，同時推動進行中的任務循環。 */
   tick(): void {
+    if (this.suspended) return;
     this.transport.expireIfStale?.();
     this.afterChange(this.now());
     this.syncViewOwnership();
@@ -1067,7 +1096,7 @@ export class FamilyController {
   sendFor(targetCharId: string | null, command: PluginCommand, label: string, expect?: string): string | null {
     const now = this.now();
     const characterId = targetCharId ?? this.state.characterId;
-    if (!characterId || this.status() !== 'RUNNING') {
+    if (!characterId || this.suspended || this.status() !== 'RUNNING') {
       this.state = addLog(this.state, '系統', `遊戲未執行，未送出：${label}`, now, { level: 'warn' });
       this.emit();
       return null;

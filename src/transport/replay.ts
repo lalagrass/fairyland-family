@@ -71,6 +71,7 @@ export class ReplayTransport implements Transport {
   }
 
   start(onMessage: (raw: unknown) => void): void {
+    this.clearTimers(); // 重複 start 不疊計時器（往返快取恢復時重開）
     this.onMessage = onMessage;
     this.play();
   }
