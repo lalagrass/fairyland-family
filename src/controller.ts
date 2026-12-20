@@ -1,6 +1,7 @@
 import {
   PROTOCOL_VERSION,
   isCommandMessage,
+  isCompatibleVersion,
   isPluginMessage,
   isStaticDataMessage,
   type CommandMessage,
@@ -761,6 +762,13 @@ export class FamilyController {
 
   private receive(raw: unknown): void {
     const now = this.now();
+    // Reject before consuming observer replies or forwarding to queues and agents.
+    const version = (raw as { v?: unknown } | null)?.v;
+    if (typeof version === 'number' && !isCompatibleVersion(version)) {
+      this.state = applyMessage(this.state, raw, now);
+      this.emit();
+      return;
+    }
     if (isPluginMessage(raw) && raw.kind === 'snapshot' && raw.inReplyTo && this.observerSnapshotRequests.has(raw.inReplyTo)) {
       const expectedCid = this.observerSnapshotRequests.get(raw.inReplyTo)!;
       this.observerSnapshotRequests.delete(raw.inReplyTo);
