@@ -7,7 +7,7 @@
 // 做法：一律帶 --use-mock-keychain 與 --password-store=basic、用丟棄式 user-data-dir、
 // 不跳首次執行／預設瀏覽器提示；優先用 Playwright 的 chrome-headless-shell／內建 Chromium，
 // 只有明確需要時（allowFullChrome）才退到完整版 Chrome，且同樣帶上述旗標。
-// 護欄測試 scripts/lib/headless_browser.guard.test.mjs 會擋掉繞過本檔的啟動點。
+// 護欄測試 scripts/lib/headless_browser.test.mjs 會擋掉繞過本檔的啟動點。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,6 +63,8 @@ export function findHeadlessShell() {
   return findInCache('chromium_headless_shell-', [
     ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell'],
     ['chrome-headless-shell-mac-x64', 'chrome-headless-shell'],
+    ['chrome-headless-shell-linux64', 'chrome-headless-shell'],
+    ['chrome-headless-shell-linux-arm64', 'chrome-headless-shell'],
     ['chrome-linux', 'headless_shell'],
     ['chrome-linux64', 'chrome-headless-shell'],
   ]);

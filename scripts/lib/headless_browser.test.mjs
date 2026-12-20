@@ -14,6 +14,7 @@ import {
   playwrightLaunchOptions,
   launchChromium,
   resolveBrowser,
+  findHeadlessShell,
 } from './headless_browser.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -161,4 +162,19 @@ test('helper：launchChromium 把旗標交給 playwright', async () => {
   let seen;
   await launchChromium({ launch: async (o) => (seen = o) }, { headless: true });
   assert.ok(seen.args.includes('--use-mock-keychain') && seen.args.includes('--password-store=basic'));
+});
+
+test('findHeadlessShell 認得 Linux 的 chrome-headless-shell-linux64 目錄', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-linux-'));
+  const prev = process.env.PLAYWRIGHT_BROWSERS_PATH;
+  try {
+    const exe = path.join(root, 'chromium_headless_shell-9999', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+    fs.mkdirSync(path.dirname(exe), { recursive: true });
+    fs.writeFileSync(exe, '');
+    process.env.PLAYWRIGHT_BROWSERS_PATH = root;
+    assert.equal(findHeadlessShell(), exe);
+  } finally {
+    if (prev === undefined) delete process.env.PLAYWRIGHT_BROWSERS_PATH; else process.env.PLAYWRIGHT_BROWSERS_PATH = prev;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
