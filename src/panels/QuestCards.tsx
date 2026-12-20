@@ -220,7 +220,7 @@ export function QuestCards(props: QuestCardsProps) {
             <dd data-testid="quest-card-reward">{`${card.rewardExp}／${card.rewardCoins}`}</dd>
             <dt>門檻</dt>
             <dd data-testid="quest-card-threshold">
-              {`等級 ${card.minLevel}${card.reputation ? `／名聲 ${card.reputation}` : ''}`}
+              {`等級 ${card.minLevel}${card.reputation ? `／名聲 ${card.reputation}` : ''}${card.workSkill ? `／工作技能 ${card.workSkill}` : ''}`}
             </dd>
             <dt>前一件</dt>
             <dd data-testid="quest-card-prev"><ChainLinks links={card.prev} onJump={jumpTo} /></dd>
