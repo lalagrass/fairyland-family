@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bridgePort = Number(process.env.F15_BRIDGE_PORT || 4182);
@@ -99,7 +100,7 @@ const pageErrors = [];
 try {
   await waitForHttp(`http://127.0.0.1:${bridgePort}/health`, bridge, bridgeLog, 20000);
   await waitForHttp(base, vite, viteLog, 20000);
-  browser = await pw.chromium.launch({ headless: true });
+  browser = await launchChromium(pw.chromium, { headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1 });
   // 不碰本機正在跑的橋接。
   await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());

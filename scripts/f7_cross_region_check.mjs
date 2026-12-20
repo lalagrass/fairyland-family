@@ -3,7 +3,7 @@
 // 1280px 與 360px 都檢查，且沒有水平溢出。截圖只在失敗時存（覆蓋 test-results/f7-shots/）。
 //
 //   FM7_PLAYWRIGHT=/home/box/node-tools/node_modules/playwright node scripts/f7_cross_region_check.mjs
-//   （沒有 Playwright 自帶瀏覽器時再加 FM7_CHROME=/usr/bin/google-chrome）
+//   （沒有 Playwright 自帶瀏覽器時再加 FM7_CHROME=<瀏覽器執行檔路徑>）
 //
 // 找不到 playwright 時結束碼 2，並印出「待實機確認」。Playwright 不寫進 package.json。
 // 區域、成員都是虛構資料，執行時塞進回放快照；不含任何原版內容。真實跨區流程仍須在實機上跑。
@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = 3117;
@@ -83,7 +84,7 @@ let browser = null;
 try {
   await waitForServer();
   // 沒裝 Playwright 自帶的瀏覽器時，可用 FM7_CHROME 指到系統的 Chrome。
-  browser = await playwright.chromium.launch(process.env.FM7_CHROME ? { executablePath: process.env.FM7_CHROME } : {});
+  browser = await launchChromium(playwright.chromium, process.env.FM7_CHROME ? { executablePath: process.env.FM7_CHROME } : {});
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   // 回放驗收不碰本機正在跑的橋接。
   await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());

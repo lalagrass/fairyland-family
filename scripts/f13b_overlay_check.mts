@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { overlayMarkers, routePolylines, worldToStagePoint } from '../src/render/viewMode';
 import { rasterTerrain } from '../src/render/terrainRaster';
 import { resolveModernTheme, themePixel } from '../src/render/modernTheme';
+import { launchChromium } from './lib/headless_browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skipHold = process.argv.includes('--skip-hold');
@@ -313,7 +314,7 @@ async function holdReplay(): Promise<void> {
   try {
     const base = `http://127.0.0.1:${port}/family/?replay=1&loop=1`;
     await waitForHttp(base, vite, viteLog, 20000);
-    browser = await pw.chromium.launch({ headless: true });
+    browser = await launchChromium(pw.chromium, { headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   // 不碰本機正在跑的橋接。
   await page.route(/127\.0\.0\.1:(4180|4182|4185)\//, r => r.abort());

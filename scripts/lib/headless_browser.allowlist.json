@@ -1,0 +1,4 @@
+{
+  "_說明": "不經 scripts/lib/headless_browser.mjs 啟動瀏覽器的例外清單。每筆都要有 reason；沒有 reason 的項目護欄測試會失敗。目前沒有例外。",
+  "entries": []
+}
