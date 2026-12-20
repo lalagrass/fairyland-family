@@ -218,6 +218,18 @@ sock.emitJson({
   },
 } as PluginMessage);
 
+assert(!sock.sent.some(m => m.command.type === 'GAME_COMMAND'), 'policy waits for the fresh snapshot');
+
+sock.emitJson({
+  ...env,
+  kind: 'snapshot',
+  seq: 3,
+  reason: 'STARTED',
+  snapshot: makeSnapshot('99001', '合成村莊', [
+    { id: 'p_99001_99002', name: '前往 合成外郊', x: 640, y: 420, targetMapId: '99002', targetMapName: '合成外郊' },
+  ]),
+} as PluginMessage);
+
 assert(
   sock.sent.some(m => m.command.type === 'GAME_COMMAND' && m.command.command.type === 'SET_BATTLE_POLICY'),
   'initial UA2 static-data triggers SET_BATTLE_POLICY sync',
@@ -244,16 +256,6 @@ assert(
   !!synced && synced.command.type === 'GAME_COMMAND' && synced.command.command.strategy === 'BUFF_ROTATION',
   'F24 update pushes GAME_COMMAND SET_BATTLE_POLICY to Wine bridge',
 );
-
-sock.emitJson({
-  ...env,
-  kind: 'snapshot',
-  seq: 3,
-  reason: 'STARTED',
-  snapshot: makeSnapshot('99001', '合成村莊', [
-    { id: 'p_99001_99002', name: '前往 合成外郊', x: 640, y: 420, targetMapId: '99002', targetMapName: '合成外郊' },
-  ]),
-} as PluginMessage);
 
 // Start unified F5 cross-map navigation to 99002
 const sentBeforeNav = sock.sent.length;
@@ -321,6 +323,8 @@ const roController = new FamilyController(roTransport, { now: () => nowMs });
 roController.start();
 const roSock = FakePluginWs.instances[1];
 roSock.emitOpen();
+roSock.emitJson({ ...env, kind: 'heartbeat', sessionId: 'read-only', seq: 0,
+  mapId: '99001', phase: 'PLAYING', inBattle: false });
 roSock.emitJson({
   ...env,
   kind: 'static-data',
@@ -354,6 +358,8 @@ roSock.emitJson({
     regions: [],
   },
 } as PluginMessage);
+roSock.emitJson({ ...env, kind: 'snapshot', seq: 2, reason: 'STARTED',
+  snapshot: makeSnapshot('99001', '合成村莊', []) });
 const roBefore = roSock.sent.length;
 const roErr = roController.perform({ kind: 'NAV', goal: { kind: 'MAP', mapId: '99002', name: '合成外郊' }, label: '唯讀導航' });
 assert(roErr !== null && roErr.includes('WALK_TO'), 'read-only host rejects WALK_TO navigation clearly');
