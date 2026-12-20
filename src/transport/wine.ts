@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, isPluginMessage, type HostCapabilities, type CommandMessage } from '../protocol/index';
+import { HEARTBEAT_TIMEOUT_MS, PROTOCOL_VERSION, isPluginMessage, type HostCapabilities, type CommandMessage } from '../protocol/index';
 import type { Transport } from './types';
 import {
   DEFAULT_BRIDGE_URL,
@@ -13,6 +13,7 @@ export interface WineTransportOptions {
   webSocketCtor?: new (url: string) => BridgeWebSocketLike;
   /** 斷線重連延遲（ms，預設 1500，0＝不重連）。 */
   reconnectMs?: number;
+  now?: () => number;
   setTimeoutFn?: (fn: () => void, ms: number) => unknown;
   clearTimeoutFn?: (id: unknown) => void;
 }
@@ -39,7 +40,8 @@ export class WineTransport implements Transport {
   private stopped = true;
   private reads: CommandMessage[] = [];
   private onDisconnect?: () => void;
-  private session: { id: string; characterId: string; caps?: HostCapabilities; snapshot?: boolean } | null = null;
+  private session: { id: string; characterId: string; lastBeat: number; caps?: HostCapabilities; snapshot?: boolean } | null = null;
+  private readonly now: () => number;
 
   private readonly wsCtor?: new (url: string) => BridgeWebSocketLike;
   private readonly reconnectMs: number;
@@ -53,6 +55,7 @@ export class WineTransport implements Transport {
       throw new Error(`非本機 loopback 位址已拒絕：${raw}`);
     }
     this.wsUrl = url;
+    this.now = opts.now ?? Date.now;
     this.wsCtor = opts.webSocketCtor;
     this.reconnectMs = opts.reconnectMs ?? 1500;
     this.setTimer = opts.setTimeoutFn ?? ((fn, ms) => globalThis.setTimeout(fn, ms));
@@ -67,12 +70,20 @@ export class WineTransport implements Transport {
     this.connect();
   }
 
+  private expired(): boolean {
+    return !!this.session && this.now() - this.session.lastBeat > HEARTBEAT_TIMEOUT_MS;
+  }
+
+  expireIfStale(): void {
+    if (this.ws && this.expired()) this.disconnect(this.ws);
+  }
+
   ready(): boolean {
-    return this.ws?.readyState === 1 && !!this.session?.caps && !!this.session.snapshot;
+    return this.ws?.readyState === 1 && !!this.session?.caps && !!this.session.snapshot && !this.expired();
   }
 
   canSend(msg: CommandMessage): boolean {
-    if (this.stopped || msg.v !== PROTOCOL_VERSION) return false;
+    if (this.stopped || msg.v !== PROTOCOL_VERSION || this.expired()) return false;
     if (this.session && this.session.characterId !== msg.characterId) return false;
     return isRead(msg) || (this.ready() && !!this.session?.caps?.supportedCommands.includes(msg.command.type));
   }
@@ -93,6 +104,20 @@ export class WineTransport implements Transport {
     this.onDisconnect?.();
   }
 
+  private disconnect(sock: BridgeWebSocketLike): void {
+    if (this.ws !== sock) return;
+    // Detach first. An error or timeout may be followed by another close event.
+    this.ws = null;
+    this.invalidate();
+    if (sock.readyState < 2) sock.close();
+    if (!this.stopped && this.reconnectMs > 0 && this.reconnectTimer === null) {
+      this.reconnectTimer = this.setTimer(() => {
+        this.reconnectTimer = null;
+        this.connect();
+      }, this.reconnectMs);
+    }
+  }
+
   private receive(raw: unknown): void {
     if (!isPluginMessage(raw) || raw.v !== PROTOCOL_VERSION) {
       if (raw && typeof raw === 'object' && 'v' in raw && raw.v !== PROTOCOL_VERSION) {
@@ -109,7 +134,9 @@ export class WineTransport implements Transport {
         if (this.session) this.invalidate();
         return;
       }
-      this.session ??= { id: raw.sessionId, characterId: raw.characterId };
+      const lastBeat = this.now();
+      if (this.session) this.session.lastBeat = lastBeat;
+      else this.session = { id: raw.sessionId, characterId: raw.characterId, lastBeat };
     } else {
       if (!this.session || raw.characterId !== this.session.characterId) return;
       if (raw.kind === 'static-data') {
@@ -160,6 +187,8 @@ export class WineTransport implements Transport {
 
     sock.onmessage = ev => {
       if (this.stopped || this.ws !== sock || sock.readyState !== 1) return;
+      // A background tab can deliver a late heartbeat before the next tick.
+      if (this.expired()) return this.disconnect(sock);
       let raw = ev.data;
       if (typeof raw === 'string') {
         try { raw = JSON.parse(raw); } catch { return; }
@@ -167,20 +196,7 @@ export class WineTransport implements Transport {
       this.receive(raw);
     };
 
-    sock.onerror = () => {
-      if (this.ws === sock) sock.close();
-    };
-
-    sock.onclose = () => {
-      if (this.ws !== sock) return;
-      this.ws = null;
-      this.invalidate();
-      if (!this.stopped && this.reconnectMs > 0 && this.reconnectTimer === null) {
-        this.reconnectTimer = this.setTimer(() => {
-          this.reconnectTimer = null;
-          this.connect();
-        }, this.reconnectMs);
-      }
-    };
+    sock.onerror = () => this.disconnect(sock);
+    sock.onclose = () => this.disconnect(sock);
   }
 }

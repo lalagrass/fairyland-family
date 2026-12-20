@@ -839,7 +839,9 @@ export class FamilyController {
     if (recap) this.latestRecap = recap;
     if (this.state.characterId && this.state.characterId !== this.lastTrackedCharacterId) {
       this.lastTrackedCharacterId = this.state.characterId;
-      const saved = this.strategyStore.snapshotAll()[this.state.characterId];
+      const saved = this.transport.ready
+        ? this.strategyStore.get(this.state.characterId)
+        : this.strategyStore.snapshotAll()[this.state.characterId];
       if (saved) this.battler.setStrategy(saved.battleStrategy);
     }
     if (isPluginMessage(raw)) {
@@ -1008,6 +1010,7 @@ export class FamilyController {
 
   /** 定時呼叫：心跳逾時要靠時間才會變成「遊戲未執行」，同時推動進行中的任務循環。 */
   tick(): void {
+    this.transport.expireIfStale?.();
     this.afterChange(this.now());
     this.syncViewOwnership();
     this.settleViewLoan();
