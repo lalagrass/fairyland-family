@@ -5,7 +5,7 @@ import { WorkQueue } from '../src/queue';
 import { AutoNavigator } from '../src/navigator';
 import { Directory } from '../src/directory';
 import { initialState } from '../src/state';
-import examples from '../src/protocol/examples.json';
+import examples from '../fixtures/protocol_examples.json';
 import { pickDepositItem, sellableItems } from '../src/automation/questPlan';
 import type { DispatchSpec } from '../src/dispatch';
 import { assert, done, suite } from './helpers';

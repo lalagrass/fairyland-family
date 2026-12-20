@@ -1,5 +1,5 @@
 import { Window } from 'happy-dom';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import type { SnapshotMessage } from '../src/protocol';
 import { applyMessage, initialState } from '../src/state';
 import { isProblemStop, memberStatus, overviewColumn } from '../src/shell/attention';

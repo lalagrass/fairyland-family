@@ -153,7 +153,7 @@ suite('F7: 總覽顯示每個角色目前所在區域（宿主沒給就是未知
   const { mountUi } = await import('../src/ui');
   const { applyMessage, initialState } = await import('../src/state');
   const { PROTOCOL_VERSION } = await import('../src/protocol/index');
-  const ex = (await import('../src/protocol/examples.json')).default;
+  const ex = (await import('../fixtures/protocol_examples.json')).default;
   const root = win.document.createElement('div');
   win.document.body.appendChild(root);
   const ui = mountUi(root as unknown as HTMLElement, 'TEST', () => null, () => null);
@@ -196,7 +196,7 @@ suite('F7 回歸：補給關商店後跨區回第二區採集，且優先挑選�
 
   // 驗證 stepGatherLoop 優先挑選技能等級可採（reqLevel <= 10）的點
   const { QuestChainModule } = await import('../src/automation/modules/questChainModule');
-  const ex = (await import('../src/protocol/examples.json')).default;
+  const ex = (await import('../fixtures/protocol_examples.json')).default;
   const enqueued: string[] = [];
   const baseSnap = JSON.parse(JSON.stringify(ex.snapshot.snapshot));
   baseSnap.mapId = 'y1';

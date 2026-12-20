@@ -1,6 +1,6 @@
 import { FamilyController } from '../src/controller';
 import { PROTOCOL_VERSION, type CommandMessage, type PluginMessage } from '../src/protocol/index';
-import protocolExamples from '../src/protocol/examples.json';
+import protocolExamples from '../fixtures/protocol_examples.json';
 import type { Transport } from '../src/transport/types';
 import { createWorld, type World } from './f2_world';
 import type { DispatchSpec } from '../src/dispatch';

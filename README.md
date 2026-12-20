@@ -12,9 +12,10 @@
 npm ci
 npm run build            # 輸出 dist，base 為 /family/
 npm test                 # 單元測試
-npm run check-assets     # 公開 repo 檢查：不能有原版圖、音訊、封包
+npm run check-assets     # 檢查禁用素材及合成範例是否可重產
+npm run generate-fixtures # 不需宿主即可重產回放與協定測試範例
 npm run check-protocol   # 與並排的 ../fairyland 協定副本比對（找不到 fairyland 時略過）
-npm run sync-protocol    # 從 fairyland 重新複製協定（來源路徑與 commit 寫在檔頭）
+npm run sync-protocol    # 只同步宿主協定的 TypeScript 檔，再重產本機合成範例
 ```
 
 1. 在 `../fairyland` 執行 `npm run client`，它會把本 repo 的 `dist` 掛在同源 `/family/`（位置可用 `FL_FAMILY_DIST` 改）。

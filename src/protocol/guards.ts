@@ -1,5 +1,5 @@
 // [sync-protocol] 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol
-// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ f3a02298653db63fa48049d4fee5427a15249127
+// [sync-protocol] 來源：fairyland/packages/shared/src/protocol/guards.ts @ b2702d55205a05dec36fcaa73f54426169d36dab
 /**
  * FX1：協定的執行期檢核（手寫型別守衛，不依賴任何套件）。
  * 宿主與外掛都用同一份：收到的訊息先過守衛，通過才當成型別化資料使用。

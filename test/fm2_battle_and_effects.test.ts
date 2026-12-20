@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION, type GameEvent, type StaticSkillSummary } from '../src/protocol/index';
 import { applyMessage, initialState } from '../src/state';
 import { defaultEffectRegistry } from '../src/render/effects/registry';

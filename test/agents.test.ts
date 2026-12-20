@@ -74,6 +74,7 @@ function harness(opts: { strategy?: 'ATTACK' | 'FLEE' } = {}) {
     }
     t = end;
   };
+  c.directory.learn(town);
   c.start();
   push({ ...B, ts: t, kind: 'heartbeat', sessionId: 's1', seq: seq++, mapId: map.mapId, phase: 'PLAYING', inBattle: false });
   c.tick();
@@ -84,18 +85,18 @@ function harness(opts: { strategy?: 'ATTACK' | 'FLEE' } = {}) {
 
 const types = (h: ReturnType<typeof harness>) => h.sent.map(m => m.command.type);
 
-suite('navigator: 前往 村長 across maps (route + walk legs + talk)');
+suite('navigator: 前往 燈塔長 across maps (route + walk legs + talk)');
 {
   const h = harness();
-  assert(h.c.state.snapshot?.mapId === '10001', 'connected and snapshot received');
-  const err = h.c.parseAndSend('前往 村長');
-  assert(err === null, '前往 村長 is accepted from the village (村長 only known via directory)');
+  assert(h.c.state.snapshot?.mapId === 'demo-harbor', 'connected and snapshot received');
+  const err = h.c.parseAndSend('前往 燈塔長');
+  assert(err === null, '前往 燈塔長 is accepted from the village (燈塔長 only known via directory)');
   h.advance(50); h.heartbeat();
   const t = types(h).filter(x => x !== 'REQUEST_SNAPSHOT');
   assert(t[0] === 'WALK_TO' && t.includes('TALK_TO_NPC'), 'walk leg to the exit, then (after the map change) approach and talk');
   const walks = h.sent.filter(m => m.command.type === 'WALK_TO').map(m => m.command as any);
-  assert(walks[0].mapId === '10001' && walks[walks.length - 1].mapId === '20010', 'first leg is on the village map, last on the town map (never cross-map in one command)');
-  assert(h.c.navStatus().phase === 'DONE' && h.c.state.dialog?.npcName === '村長傑夫', 'ends DONE with the chief dialog open');
+  assert(walks[0].mapId === 'demo-harbor' && walks[walks.length - 1].mapId === 'demo-square', 'first leg is on the village map, last on the town map (never cross-map in one command)');
+  assert(h.c.navStatus().phase === 'DONE' && h.c.state.dialog?.npcName === '燈塔長小滿', 'ends DONE with the chief dialog open');
   assert(h.c.state.log.some(l => l.tag === '結果' && l.text.includes('預期 MAP_CHANGED／實際 MAP_CHANGED')), 'log shows 預期 vs 實際');
 }
 
@@ -103,7 +104,7 @@ suite('navigator: encounter pauses, battle end resumes');
 {
   const h = harness();
   h.script.push(() => 'ENCOUNTER');
-  h.c.parseAndSend('前往 村長');
+  h.c.parseAndSend('前往 燈塔長');
   h.advance(50);
   assert(h.c.navStatus().phase === 'PAUSED_BATTLE', 'ENCOUNTER pauses navigation');
   const before = h.sent.length;
@@ -112,14 +113,14 @@ suite('navigator: encounter pauses, battle end resumes');
   h.heartbeat();
   h.c.parseAndSend('逃跑');
   h.advance(3000);
-  assert(h.c.navStatus().phase === 'DONE' && h.c.state.dialog?.npcName === '村長傑夫', 'after the battle ends the navigator continues and talks to 村長');
+  assert(h.c.navStatus().phase === 'DONE' && h.c.state.dialog?.npcName === '燈塔長小滿', 'after the battle ends the navigator continues and talks to 燈塔長');
 }
 
 suite('navigator: one transient BLOCKED is retried on the same exit (W9)');
 {
   const h = harness();
   h.script.push(() => 'BLOCKED');
-  h.c.parseAndSend('前往 村長');
+  h.c.parseAndSend('前往 燈塔長');
   h.advance(2000);
   assert(h.c.navStatus().phase !== 'FAILED', 'a single transient BLOCKED does not fail the navigation');
 }
@@ -131,22 +132,22 @@ suite('navigator: re-dispatch / cancel invalidate the old arrival handler');
   let held: CommandMessage | null = null;
   h.script.push(cmd => { held = cmd; return 'BLOCKED'; });
   h.script.push(() => 'BLOCKED');
-  h.c.parseAndSend('前往 村長');
+  h.c.parseAndSend('前往 燈塔長');
   h.advance(2000);
   assert(h.c.navStatus().phase === 'FAILED', 'BLOCKED twice on the same exit fails the navigation with a reason');
   assert(h.c.navStatus().text.includes('走不通'), 'failure text says the exits are blocked');
   assert(!!held, 'sanity');
   // 重新派發後，舊指令的完成事件不得推進新的導航
   const h2 = harness();
-  h2.c.parseAndSend('前往 村長');
+  h2.c.parseAndSend('前往 燈塔長');
   const idOld = h2.sent.filter(m => m.command.type === 'WALK_TO')[0].commandId;
-  h2.c.parseAndSend('前往 村長');
+  h2.c.parseAndSend('前往 燈塔長');
   const walksBefore = h2.sent.filter(m => m.command.type === 'WALK_TO').length;
   h2.ev({ type: 'COMMAND_COMPLETED', commandId: idOld, outcome: 'DONE', code: 'ARRIVED' });
   assert(h2.sent.filter(m => m.command.type === 'WALK_TO').length === walksBefore, 'a stale COMMAND_COMPLETED does not trigger another step');
   const h3 = harness();
   h3.script.push(() => 'ENCOUNTER');
-  h3.c.parseAndSend('前往 村長');
+  h3.c.parseAndSend('前往 燈塔長');
   h3.c.parseAndSend('停止導航');
   assert(h3.c.navStatus().phase === 'CANCELLED', 'cancel sets CANCELLED');
   h3.advance(5000);
@@ -166,7 +167,7 @@ suite('navigator: GAME_BUSY is retried, other rejections fail');
     }
     orig(cmd);
   };
-  h.c.parseAndSend('前往 村長');
+  h.c.parseAndSend('前往 燈塔長');
   h.advance(4000);
   assert(h.c.navStatus().phase === 'DONE', 'two GAME_BUSY rejections are retried until it works');
 }
@@ -175,14 +176,14 @@ suite('auto-battler: strategies');
 {
   const h = harness();
   h.setMapTown();
-  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '20010', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
+  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-square', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
   h.ev({ type: 'BATTLE_TURN_READY', battleId: 1, round: 1, enemies: [{ slot: 0, id: 'e', name: '波姆', hp: 3, maxHp: 3 }], canFlee: true });
   h.advance(2000);
   assert(h.c.strategy() === 'MANUAL' && !types(h).includes('BATTLE_FLEE') && !types(h).includes('BATTLE_ACTION'), 'default MANUAL: nothing is sent');
 }
 {
   const h = harness({ strategy: 'FLEE' });
-  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
+  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-harbor', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
   h.ev({ type: 'BATTLE_TURN_READY', battleId: 1, round: 1, enemies: [{ slot: 0, id: 'e', name: '波姆', hp: 3, maxHp: 3 }], canFlee: true });
   h.ev({ type: 'BATTLE_TURN_READY', battleId: 1, round: 1, enemies: [{ slot: 0, id: 'e', name: '波姆', hp: 3, maxHp: 3 }], canFlee: true });
   h.advance(100);
@@ -190,7 +191,7 @@ suite('auto-battler: strategies');
 }
 {
   const h = harness({ strategy: 'ATTACK' });
-  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
+  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-harbor', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
   h.ev({ type: 'BATTLE_TURN_READY', battleId: 1, round: 1, enemies: [{ slot: 4, id: 'e', name: '波姆', hp: 3, maxHp: 3 }], canFlee: true });
   h.advance(1000);
   const a = h.sent.find(m => m.command.type === 'BATTLE_ACTION')?.command as any;
@@ -206,7 +207,7 @@ suite('auto-battler: capture override heals, then seals the weaker foe');
   const healthy = () => harness({ strategy: 'ATTACK' });
   const h = healthy();
   h.c.battler.setTurnOverride({ mode: 'CAPTURE', sealStoneId: 7, captureBelowHpRatio: 0.5, healBelowHpRatio: 0.3, healItemId: 3 });
-  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'a', name: '壯羊', level: 2 }, { id: 'b', name: '幼羊', level: 1 }] });
+  h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-harbor', enemies: [{ id: 'a', name: '壯羊', level: 2 }, { id: 'b', name: '幼羊', level: 1 }] });
   h.ev({
     type: 'BATTLE_TURN_READY', battleId: 1, round: 1, canFlee: true, player,
     enemies: [
@@ -219,7 +220,7 @@ suite('auto-battler: capture override heals, then seals the weaker foe');
 
   const hurt = healthy();
   hurt.c.battler.setTurnOverride({ mode: 'CAPTURE', sealStoneId: 7, captureBelowHpRatio: 0.5, healBelowHpRatio: 0.3, healItemId: 3 });
-  hurt.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'b', name: '幼羊', level: 1 }] });
+  hurt.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-harbor', enemies: [{ id: 'b', name: '幼羊', level: 1 }] });
   hurt.ev({
     type: 'BATTLE_TURN_READY', battleId: 1, round: 1, canFlee: true,
     player: { id: 'p', name: '測試旅人', hp: 10, maxHp: 80 },
@@ -230,7 +231,7 @@ suite('auto-battler: capture override heals, then seals the weaker foe');
 
   const chip = healthy();
   chip.c.battler.setTurnOverride({ mode: 'CAPTURE', sealStoneId: 7, captureBelowHpRatio: 0.5 });
-  chip.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'a', name: '壯羊', level: 2 }, { id: 'b', name: '幼羊', level: 1 }] });
+  chip.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-harbor', enemies: [{ id: 'a', name: '壯羊', level: 2 }, { id: 'b', name: '幼羊', level: 1 }] });
   chip.ev({
     type: 'BATTLE_TURN_READY', battleId: 1, round: 1, canFlee: true, player,
     enemies: [
@@ -247,7 +248,7 @@ suite('auto-battler: heal override drinks when hurt, otherwise attacks');
   const start = (hp: number) => {
     const h = harness({ strategy: 'ATTACK' });
     h.c.battler.setTurnOverride({ mode: 'HEAL', healItemId: 3, healBelowHpRatio: 0.3 });
-    h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'b', name: '幼羊', level: 1 }] });
+    h.ev({ type: 'BATTLE_STARTED', battleId: 1, mapId: 'demo-harbor', enemies: [{ id: 'b', name: '幼羊', level: 1 }] });
     h.ev({
       type: 'BATTLE_TURN_READY', battleId: 1, round: 1, canFlee: true,
       player: { id: 'p', name: '測試旅人', hp, maxHp: 80 },

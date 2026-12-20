@@ -1,0 +1,1175 @@
+{
+ "heartbeat": {
+  "v": 11,
+  "characterId": "char-demo-1",
+  "ts": 0,
+  "kind": "heartbeat",
+  "sessionId": "demo-session",
+  "seq": 1,
+  "mapId": "demo-harbor",
+  "phase": "PLAYING",
+  "inBattle": false,
+  "clockOnly": false
+ },
+ "snapshot": {
+  "v": 11,
+  "characterId": "char-demo-1",
+  "ts": 0,
+  "kind": "snapshot",
+  "seq": 2,
+  "reason": "REQUESTED",
+  "inReplyTo": "demo-0",
+  "snapshot": {
+   "schema": "scene-snapshot",
+   "mapId": "demo-harbor",
+   "mapName": "風鈴港",
+   "region": {
+    "regionId": "demo",
+    "name": "試演島"
+   },
+   "character": {
+    "name": "小帆",
+    "level": 5,
+    "hp": 90,
+    "maxHp": 100,
+    "mp": 40,
+    "maxMp": 50,
+    "gold": 1200,
+    "x": 240,
+    "y": 180,
+    "dir": 2,
+    "inBattle": false,
+    "action": "IDLE"
+   },
+   "npcs": [
+    {
+     "id": "demo-person-1",
+     "name": "阿鈴",
+     "role": "VILLAGER",
+     "gridX": 6,
+     "gridY": 12,
+     "x": 480,
+     "y": 240,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-2",
+     "name": "阿舟",
+     "role": "SHOP",
+     "gridX": 8,
+     "gridY": 15,
+     "x": 640,
+     "y": 300,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": true
+    },
+    {
+     "id": "demo-person-3",
+     "name": "港貓",
+     "role": "ANIMAL",
+     "gridX": 10,
+     "gridY": 18,
+     "x": 800,
+     "y": 360,
+     "isAnimal": true,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-4",
+     "name": "船員1",
+     "role": "VILLAGER",
+     "gridX": 12,
+     "gridY": 21,
+     "x": 960,
+     "y": 420,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-5",
+     "name": "船員2",
+     "role": "VILLAGER",
+     "gridX": 14,
+     "gridY": 24,
+     "x": 1120,
+     "y": 480,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-6",
+     "name": "船員3",
+     "role": "VILLAGER",
+     "gridX": 16,
+     "gridY": 27,
+     "x": 1280,
+     "y": 540,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-7",
+     "name": "船員4",
+     "role": "VILLAGER",
+     "gridX": 18,
+     "gridY": 30,
+     "x": 1440,
+     "y": 600,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-8",
+     "name": "船員5",
+     "role": "VILLAGER",
+     "gridX": 20,
+     "gridY": 33,
+     "x": 1600,
+     "y": 660,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-9",
+     "name": "船員6",
+     "role": "VILLAGER",
+     "gridX": 22,
+     "gridY": 36,
+     "x": 1760,
+     "y": 720,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-10",
+     "name": "船員7",
+     "role": "VILLAGER",
+     "gridX": 24,
+     "gridY": 39,
+     "x": 1920,
+     "y": 780,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-11",
+     "name": "船員8",
+     "role": "VILLAGER",
+     "gridX": 26,
+     "gridY": 42,
+     "x": 2080,
+     "y": 840,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-12",
+     "name": "船員9",
+     "role": "VILLAGER",
+     "gridX": 28,
+     "gridY": 45,
+     "x": 2240,
+     "y": 900,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    },
+    {
+     "id": "demo-person-13",
+     "name": "船員10",
+     "role": "VILLAGER",
+     "gridX": 30,
+     "gridY": 48,
+     "x": 2400,
+     "y": 960,
+     "isAnimal": false,
+     "talkable": true,
+     "isShop": false
+    }
+   ],
+   "exits": [
+    {
+     "id": "demo-exit-1",
+     "name": "星燈廣場",
+     "targetMapId": "demo-square",
+     "targetMapName": "星燈廣場",
+     "x": 280,
+     "y": 720
+    },
+    {
+     "id": "demo-exit-2",
+     "name": "紙燈店",
+     "targetMapId": "demo-store",
+     "targetMapName": "紙燈店",
+     "x": 440,
+     "y": 800
+    },
+    {
+     "id": "demo-exit-3",
+     "name": "帆船塢",
+     "targetMapId": "demo-dock",
+     "targetMapName": "帆船塢",
+     "x": 600,
+     "y": 880
+    },
+    {
+     "id": "demo-exit-4",
+     "name": "雲園",
+     "targetMapId": "demo-park",
+     "targetMapName": "雲園",
+     "x": 760,
+     "y": 960
+    }
+   ],
+   "gatherPoints": {
+    "status": "UNAVAILABLE",
+    "reason": "DEMO",
+    "points": []
+   },
+   "shops": [
+    {
+     "npcId": "demo-person-2",
+     "npcName": "阿舟",
+     "goodsStatus": "RECONSTRUCTED_DEMO",
+     "goods": [
+      {
+       "itemId": 990101,
+       "name": "試演紙燈",
+       "price": 7,
+       "category": "SUPPLY"
+      }
+     ]
+    }
+   ],
+   "quests": [
+    {
+     "npcId": "demo-person-1",
+     "npcName": "阿鈴",
+     "minLevel": 1,
+     "objectives": [],
+     "rewardExp": 0,
+     "rewardCoins": 0,
+     "placeholderFields": [
+      "rewardExp",
+      "rewardCoins"
+     ],
+     "questId": 990201,
+     "title": "掛起紙燈",
+     "status": "IN_PROGRESS",
+     "step": {
+      "index": 2,
+      "total": 3,
+      "type": "DELIVER_ITEM",
+      "description": "送紙燈到廣場",
+      "mapId": "demo-square",
+      "npcId": "demo-person-18",
+      "npcName": "燈塔長小滿",
+      "itemId": 990101,
+      "itemName": "試演紙燈",
+      "count": 1
+     }
+    },
+    {
+     "npcId": "demo-person-1",
+     "npcName": "阿鈴",
+     "minLevel": 1,
+     "objectives": [],
+     "rewardExp": 0,
+     "rewardCoins": 0,
+     "placeholderFields": [
+      "minReputation",
+      "blockedMessage",
+      "rewardExp",
+      "rewardCoins"
+     ],
+     "questId": 990202,
+     "title": "等待啟航",
+     "status": "AVAILABLE",
+     "blocked": {
+      "reason": "MIN_REPUTATION",
+      "message": "示範門檻未達"
+     }
+    }
+   ],
+   "nav": {
+    "status": "AVAILABLE",
+    "pixelWidth": 2560,
+    "pixelHeight": 1600,
+    "reachableMaps": [
+     {
+      "mapId": "demo-square",
+      "name": "星燈廣場",
+      "hops": 1
+     },
+     {
+      "mapId": "demo-store",
+      "name": "紙燈店",
+      "hops": 1
+     },
+     {
+      "mapId": "demo-dock",
+      "name": "帆船塢",
+      "hops": 1
+     },
+     {
+      "mapId": "demo-park",
+      "name": "雲園",
+      "hops": 1
+     }
+    ],
+    "portalGraph": [
+     {
+      "mapId": "demo-harbor",
+      "name": "風鈴港",
+      "targets": [
+       "demo-square",
+       "demo-store",
+       "demo-dock",
+       "demo-park"
+      ],
+      "portals": [
+       {
+        "id": "demo-exit-1",
+        "name": "星燈廣場",
+        "targetMapId": "demo-square",
+        "targetMapName": "星燈廣場",
+        "x": 280,
+        "y": 720,
+        "targetStatus": "IMPORTED"
+       },
+       {
+        "id": "demo-exit-2",
+        "name": "紙燈店",
+        "targetMapId": "demo-store",
+        "targetMapName": "紙燈店",
+        "x": 440,
+        "y": 800,
+        "targetStatus": "NOT_IMPORTED"
+       },
+       {
+        "id": "demo-exit-3",
+        "name": "帆船塢",
+        "targetMapId": "demo-dock",
+        "targetMapName": "帆船塢",
+        "x": 600,
+        "y": 880,
+        "targetStatus": "NOT_IMPORTED"
+       },
+       {
+        "id": "demo-exit-4",
+        "name": "雲園",
+        "targetMapId": "demo-park",
+        "targetMapName": "雲園",
+        "x": 760,
+        "y": 960,
+        "targetStatus": "NOT_IMPORTED"
+       }
+      ]
+     },
+     {
+      "mapId": "demo-square",
+      "name": "星燈廣場",
+      "targets": [
+       "demo-harbor"
+      ],
+      "portals": [
+       {
+        "id": "demo-exit-5",
+        "name": "風鈴港",
+        "targetMapId": "demo-harbor",
+        "targetMapName": "風鈴港",
+        "x": 920,
+        "y": 1040,
+        "targetStatus": "IMPORTED"
+       }
+      ]
+     }
+    ]
+   },
+   "inventory": [
+    {
+     "itemId": 990101,
+     "name": "試演紙燈",
+     "count": 3
+    },
+    {
+     "itemId": 990102,
+     "name": null,
+     "count": 5
+    }
+   ],
+   "activity": {
+    "dialog": null,
+    "shop": null,
+    "battle": null,
+    "battleResult": null,
+    "command": null
+   }
+  }
+ },
+ "staticData": {
+  "v": 11,
+  "characterId": "char-demo-1",
+  "ts": 0,
+  "kind": "static-data",
+  "seq": 3,
+  "staticData": {
+   "schema": "static-data",
+   "version": "demo",
+   "portalGraph": [
+    {
+     "mapId": "demo-harbor",
+     "name": "風鈴港",
+     "targets": [
+      "demo-square",
+      "demo-store",
+      "demo-dock",
+      "demo-park"
+     ],
+     "portals": [
+      {
+       "id": "demo-exit-1",
+       "name": "星燈廣場",
+       "targetMapId": "demo-square",
+       "targetMapName": "星燈廣場",
+       "x": 280,
+       "y": 720,
+       "targetStatus": "IMPORTED"
+      },
+      {
+       "id": "demo-exit-2",
+       "name": "紙燈店",
+       "targetMapId": "demo-store",
+       "targetMapName": "紙燈店",
+       "x": 440,
+       "y": 800,
+       "targetStatus": "NOT_IMPORTED"
+      },
+      {
+       "id": "demo-exit-3",
+       "name": "帆船塢",
+       "targetMapId": "demo-dock",
+       "targetMapName": "帆船塢",
+       "x": 600,
+       "y": 880,
+       "targetStatus": "NOT_IMPORTED"
+      },
+      {
+       "id": "demo-exit-4",
+       "name": "雲園",
+       "targetMapId": "demo-park",
+       "targetMapName": "雲園",
+       "x": 760,
+       "y": 960,
+       "targetStatus": "NOT_IMPORTED"
+      }
+     ]
+    },
+    {
+     "mapId": "demo-square",
+     "name": "星燈廣場",
+     "targets": [
+      "demo-harbor"
+     ],
+     "portals": [
+      {
+       "id": "demo-exit-5",
+       "name": "風鈴港",
+       "targetMapId": "demo-harbor",
+       "targetMapName": "風鈴港",
+       "x": 920,
+       "y": 1040,
+       "targetStatus": "IMPORTED"
+      }
+     ]
+    }
+   ],
+   "skills": [
+    {
+     "id": 990301,
+     "name": "試演閃光",
+     "kind": "SKILL",
+     "mpCost": 3,
+     "targetScope": "SINGLE",
+     "maxTargets": 1,
+     "animId": "demo-spark",
+     "weaponFamily": "sword",
+     "reqLevel": 1
+    }
+   ],
+   "regions": [
+    {
+     "regionId": "demo",
+     "name": "試演島",
+     "villageMapId": "demo-harbor",
+     "mapIds": [
+      "demo-harbor",
+      "demo-square"
+     ]
+    }
+   ],
+   "recipes": [
+    {
+     "recipeId": 990401,
+     "resultItemId": 990101,
+     "name": "試演紙燈",
+     "skillId": 990302,
+     "skillName": "摺紙",
+     "reqLevel": 1,
+     "ingredients": [
+      {
+       "itemId": 990102,
+       "name": "試演紙",
+       "count": 2,
+       "resolved": true
+      }
+     ],
+     "unresolvedIngredients": []
+    }
+   ],
+   "assets": {
+    "version": "demo",
+    "baseUrl": "/assets",
+    "readOnly": true,
+    "paths": {
+     "spriteManifest": "/assets/sprites/{modelId}/manifest.json",
+     "spriteAtlas": "/assets/sprites/{modelId}/{atlasFile}",
+     "mapScene": "/assets/maps/{mapId}/map_{mapId}.json",
+     "mapAsset": "/assets/maps/{mapId}/{file}",
+     "spellManifest": "/assets/spells/{spellId}/manifest.json",
+     "spellAtlas": "/assets/spells/{spellId}/{atlasFile}",
+     "worldCatalog": "/assets/world/world_catalog.json",
+     "battleBg": "/assets/battlegrounds/{bgFile}",
+     "itemIcon": "/assets/items/{itemId}.png",
+     "digitsManifest": "/assets/ui/digits/digits_manifest.json"
+    },
+    "spriteLayerOrder": [
+     "body",
+     "hair",
+     "head",
+     "armor",
+     "cape",
+     "weapon",
+     "offhand"
+    ],
+    "supportedBlendModes": [
+     "normal",
+     "additive",
+     "screen",
+     "luma_alpha"
+    ]
+   },
+   "capabilities": {
+    "hostKind": "web",
+    "supportedCommands": [
+     "WALK_TO",
+     "TALK_TO_NPC",
+     "CHOOSE_DIALOG_OPTION",
+     "ACCEPT_QUEST",
+     "BUY_ITEM",
+     "SELL_ITEM",
+     "WORK_ONCE",
+     "BATTLE_ACTION",
+     "BATTLE_FLEE",
+     "REQUEST_SNAPSHOT",
+     "REQUEST_STATIC_DATA",
+     "SWITCH_VIEW_CHARACTER",
+     "WAREHOUSE_DEPOSIT",
+     "WAREHOUSE_WITHDRAW",
+     "GAME_COMMAND"
+    ],
+    "battleExecution": "turn_by_turn",
+    "readableFields": {
+     "mapId": "VERIFIED",
+     "coord": "VERIFIED",
+     "hpMp": "VERIFIED",
+     "level": "VERIFIED",
+     "gold": "VERIFIED",
+     "inventory": "VERIFIED",
+     "dialogOpen": "VERIFIED",
+     "dialogOptions": "VERIFIED",
+     "questFlags": "VERIFIED",
+     "bodyState": "VERIFIED",
+     "satiety": "VERIFIED",
+     "pet": "VERIFIED"
+    }
+   }
+  }
+ },
+ "events": [
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 4,
+   "event": {
+    "type": "GAME_STARTED",
+    "sessionId": "demo-session"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 5,
+   "event": {
+    "type": "LOCATION_CHANGED",
+    "mapId": "demo-square",
+    "mapName": "星燈廣場",
+    "fromMapId": "demo-harbor",
+    "x": 160,
+    "y": 320,
+    "cause": "MAP_CHANGE"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 6,
+   "event": {
+    "type": "MOVED",
+    "mapId": "demo-square",
+    "x": 800,
+    "y": 900,
+    "dir": 2
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 7,
+   "event": {
+    "type": "DIALOG_OPENED",
+    "npcId": "demo-person-18",
+    "npcName": "燈塔長小滿",
+    "role": "CHIEF",
+    "lines": [
+     "把紙燈掛在這裡吧。"
+    ],
+    "options": [
+     {
+      "id": "CLOSE",
+      "label": "離開"
+     }
+    ],
+    "optionsAvailable": true
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 8,
+   "event": {
+    "type": "DIALOG_UPDATED",
+    "npcId": "demo-person-18",
+    "lines": [
+     "紙燈亮了。"
+    ],
+    "options": [
+     {
+      "id": "CLOSE",
+      "label": "離開"
+     }
+    ]
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 9,
+   "event": {
+    "type": "SHOP_OPENED",
+    "npcId": "demo-person-2",
+    "npcName": "阿舟",
+    "goodsStatus": "RECONSTRUCTED_DEMO",
+    "goods": [
+     {
+      "itemId": 990101,
+      "name": "試演紙燈",
+      "price": 7,
+      "category": "SUPPLY"
+     }
+    ]
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 10,
+   "event": {
+    "type": "SHOP_CLOSED",
+    "npcId": "demo-person-2"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 11,
+   "event": {
+    "type": "COMMAND_COMPLETED",
+    "commandId": "demo-1",
+    "outcome": "DONE",
+    "code": "ARRIVED"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 12,
+   "event": {
+    "type": "DIALOG_CLOSED",
+    "npcId": "demo-person-18"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 13,
+   "event": {
+    "type": "BATTLE_STARTED",
+    "battleId": 1,
+    "mapId": "demo-harbor",
+    "enemies": [
+     {
+      "id": "demo-foe",
+      "name": "紙風車",
+      "level": 2
+     }
+    ],
+    "allies": [
+     {
+      "id": "player",
+      "name": "小帆",
+      "hp": 90,
+      "maxHp": 100,
+      "mp": 40,
+      "maxMp": 50
+     }
+    ]
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 14,
+   "event": {
+    "type": "BATTLE_TURN_READY",
+    "battleId": 1,
+    "round": 1,
+    "enemies": [
+     {
+      "slot": 0,
+      "id": "demo-foe",
+      "name": "紙風車",
+      "hp": 30,
+      "maxHp": 30
+     }
+    ],
+    "canFlee": true
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 15,
+   "event": {
+    "type": "BATTLE_ENDED",
+    "battleId": 1,
+    "outcome": "WIN"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 16,
+   "event": {
+    "type": "GOLD_CHANGED",
+    "gold": 1350,
+    "delta": 150
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 17,
+   "event": {
+    "type": "INVENTORY_CHANGED",
+    "changes": [
+     {
+      "itemId": 990101,
+      "delta": 1,
+      "count": 4
+     }
+    ]
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 18,
+   "event": {
+    "type": "COMMAND_ACCEPTED",
+    "commandId": "demo-0"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 19,
+   "event": {
+    "type": "COMMAND_REJECTED",
+    "commandId": "demo-1",
+    "reasonCode": "WRONG_MAP"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 20,
+   "event": {
+    "type": "GAME_STOPPED",
+    "sessionId": "demo-session",
+    "reason": "PAGE_HIDE"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 21,
+   "event": {
+    "type": "WAREHOUSE_CHANGED",
+    "gold": 25,
+    "items": [
+     {
+      "itemId": 990101,
+      "name": "試演紙燈",
+      "count": 3
+     },
+     {
+      "itemId": 990102,
+      "name": null,
+      "count": 5
+     }
+    ]
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 22,
+   "event": {
+    "type": "ACTIVE_CHARACTER_CHANGED",
+    "characterId": "demo-alt"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "event",
+   "seq": 23,
+   "event": {
+    "type": "BATTLE_TIMELINE",
+    "battleId": 1,
+    "round": 1,
+    "events": [
+     {
+      "tMs": 0,
+      "type": "ROUND_START"
+     },
+     {
+      "tMs": 120,
+      "type": "ACTION_START",
+      "actorId": "player",
+      "targetId": "demo-foe",
+      "actionName": "試演閃光",
+      "skillId": 990301,
+      "effectId": "demo-spark"
+     },
+     {
+      "tMs": 250,
+      "type": "DAMAGE",
+      "actorId": "player",
+      "targetId": "demo-foe",
+      "damage": 18,
+      "isCrit": false
+     }
+    ]
+   }
+  }
+ ],
+ "commands": [
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-0",
+   "command": {
+    "type": "REQUEST_SNAPSHOT"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-1",
+   "command": {
+    "type": "WALK_TO",
+    "mapId": "demo-harbor",
+    "x": 480,
+    "y": 240
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-2",
+   "command": {
+    "type": "TALK_TO_NPC",
+    "npcId": "demo-person-1"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-3",
+   "command": {
+    "type": "CHOOSE_DIALOG_OPTION",
+    "optionId": "CLOSE"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-4",
+   "command": {
+    "type": "ACCEPT_QUEST",
+    "questId": 990201
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-5",
+   "command": {
+    "type": "BUY_ITEM",
+    "itemId": 990101,
+    "count": 2
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-6",
+   "command": {
+    "type": "SELL_ITEM",
+    "itemId": 990102,
+    "count": 1
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-7",
+   "command": {
+    "type": "WORK_ONCE",
+    "skillId": 990302
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-8",
+   "command": {
+    "type": "BATTLE_ACTION",
+    "battleId": 1,
+    "action": {
+     "kind": "ATTACK",
+     "targetSlot": 0
+    }
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-9",
+   "command": {
+    "type": "BATTLE_FLEE"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-10",
+   "command": {
+    "type": "GAME_COMMAND",
+    "command": {
+     "type": "HEAL_PARTY"
+    }
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-11",
+   "command": {
+    "type": "BATTLE_FLEE",
+    "battleId": 1
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-12",
+   "command": {
+    "type": "SWITCH_VIEW_CHARACTER",
+    "characterId": "demo-alt"
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-13",
+   "command": {
+    "type": "WAREHOUSE_DEPOSIT",
+    "itemId": 990101,
+    "count": 2,
+    "gold": 5
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-14",
+   "command": {
+    "type": "WAREHOUSE_WITHDRAW",
+    "itemId": 990101,
+    "count": 1,
+    "gold": 2
+   }
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command",
+   "commandId": "demo-15",
+   "command": {
+    "type": "REQUEST_STATIC_DATA"
+   }
+  }
+ ],
+ "commandResults": [
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command-result",
+   "commandId": "demo-0",
+   "status": "ACCEPTED"
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command-result",
+   "commandId": "demo-1",
+   "status": "REJECTED",
+   "reasonCode": "NOT_IMPLEMENTED"
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command-result",
+   "commandId": "demo-2",
+   "status": "REJECTED",
+   "reasonCode": "INVALID_COMMAND"
+  },
+  {
+   "v": 11,
+   "characterId": "char-demo-1",
+   "ts": 0,
+   "kind": "command-result",
+   "commandId": "demo-3",
+   "status": "REJECTED",
+   "reasonCode": "TOO_FAR"
+  }
+ ]
+}

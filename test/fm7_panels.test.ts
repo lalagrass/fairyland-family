@@ -1,11 +1,11 @@
 import { Window } from 'happy-dom';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION, type StaticDataPayload, type StaticSkillSummary } from '../src/protocol/index';
 import { commandForItemDrag, commandFromDragData } from '../src/panels/itemMove';
 import { applyMessage, initialState } from '../src/state';
 import { assert, done, suite } from './helpers';
 
-const potion = { itemId: 50001, name: '生命藥水', count: 3 };
+const potion = { itemId: 990101, name: '試演紙燈', count: 3 };
 
 suite('FM7: 拖曳只產生原子指令，不改本地數量');
 {
@@ -16,15 +16,15 @@ suite('FM7: 拖曳只產生原子指令，不改本地數量');
   const deposit = commandForItemDrag('bag', 'warehouse', potion);
   assert(
     deposit?.command.type === 'WAREHOUSE_DEPOSIT'
-      && deposit.command.itemId === 50001
+      && deposit.command.itemId === 990101
       && deposit.command.count === 1
-      && deposit.label.includes('生命藥水'),
+      && deposit.label.includes('試演紙燈'),
     '背包拖到倉庫是存倉 1 件',
   );
   const withdraw = commandFromDragData({ bin: 'warehouse', item: potion }, 'bag');
   assert(
     withdraw?.command.type === 'WAREHOUSE_WITHDRAW'
-      && withdraw.command.itemId === 50001
+      && withdraw.command.itemId === 990101
       && withdraw.command.count === 1,
     '倉庫拖到背包是取倉 1 件',
   );
@@ -63,34 +63,34 @@ suite('FM7: 宿主事件套用後背包與倉庫才變');
     sessionId: 'sess-fm7', seq: 1, mapId: '10001', phase: 'PLAYING', inBattle: false,
   }, 10);
   s = applyMessage(s, snapMsg, 20);
-  assert(s.inventory.find(i => i.itemId === 50001)?.count === 3, '快照後背包仍是 3');
+  assert(s.inventory.find(i => i.itemId === 990101)?.count === 3, '快照後背包仍是 3');
   assert(s.warehouse?.items.length === 0, '快照後倉庫沒有物品');
 
   const deposit = commandForItemDrag('bag', 'warehouse', potion);
-  assert(deposit !== null && s.inventory.find(i => i.itemId === 50001)?.count === 3, '送出存倉指令當下外掛不改背包');
+  assert(deposit !== null && s.inventory.find(i => i.itemId === 990101)?.count === 3, '送出存倉指令當下外掛不改背包');
   s = applyMessage(s, {
     v: PROTOCOL_VERSION, characterId: 'char-demo-1', ts: 30, kind: 'event', seq: 2,
-    event: { type: 'INVENTORY_CHANGED', changes: [{ itemId: 50001, delta: -1, count: 2 }] },
+    event: { type: 'INVENTORY_CHANGED', changes: [{ itemId: 990101, delta: -1, count: 2 }] },
   }, 30);
   s = applyMessage(s, {
     v: PROTOCOL_VERSION, characterId: 'char-demo-1', ts: 31, kind: 'event', seq: 3,
-    event: { type: 'WAREHOUSE_CHANGED', gold: 0, items: [{ itemId: 50001, name: '生命藥水', count: 1 }] },
+    event: { type: 'WAREHOUSE_CHANGED', gold: 0, items: [{ itemId: 990101, name: '試演紙燈', count: 1 }] },
   }, 31);
-  assert(s.inventory.find(i => i.itemId === 50001)?.count === 2, '宿主 INVENTORY_CHANGED 後背包剩 2');
-  assert(s.warehouse?.items.some(i => i.itemId === 50001 && i.count === 1) === true, '宿主 WAREHOUSE_CHANGED 後倉庫有 1 件');
+  assert(s.inventory.find(i => i.itemId === 990101)?.count === 2, '宿主 INVENTORY_CHANGED 後背包剩 2');
+  assert(s.warehouse?.items.some(i => i.itemId === 990101 && i.count === 1) === true, '宿主 WAREHOUSE_CHANGED 後倉庫有 1 件');
   assert(s.warehouse?.cap === 200, '倉庫容量沿用快照，不被事件清掉');
 
-  const back = commandForItemDrag('warehouse', 'bag', { itemId: 50001, name: '生命藥水', count: 1 });
+  const back = commandForItemDrag('warehouse', 'bag', { itemId: 990101, name: '試演紙燈', count: 1 });
   assert(back?.command.type === 'WAREHOUSE_WITHDRAW' && back.command.count === 1, '取回也是 1 件');
   s = applyMessage(s, {
     v: PROTOCOL_VERSION, characterId: 'char-demo-1', ts: 40, kind: 'event', seq: 4,
-    event: { type: 'INVENTORY_CHANGED', changes: [{ itemId: 50001, delta: 1, count: 3 }] },
+    event: { type: 'INVENTORY_CHANGED', changes: [{ itemId: 990101, delta: 1, count: 3 }] },
   }, 40);
   s = applyMessage(s, {
     v: PROTOCOL_VERSION, characterId: 'char-demo-1', ts: 41, kind: 'event', seq: 5,
     event: { type: 'WAREHOUSE_CHANGED', gold: 0, items: [] },
   }, 41);
-  assert(s.inventory.find(i => i.itemId === 50001)?.count === 3, '取回後背包回到 3');
+  assert(s.inventory.find(i => i.itemId === 990101)?.count === 3, '取回後背包回到 3');
   assert(s.warehouse?.items.length === 0, '取回後倉庫物品清空');
 }
 
@@ -197,17 +197,17 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
 
   await selectPage('角色與物品');
   const bagRows = () => [...root.querySelectorAll('[data-testid="wh-deposit-item"]')].map(el => el.getAttribute('data-item-id'));
-  assert(bagRows().includes('50001'), '背包列出快照物品');
+  assert(bagRows().includes('990101'), '背包列出快照物品');
   const filter = root.querySelector('[data-testid="bag-filter"]') as HTMLInputElement | null;
   assert(filter !== null, '背包有篩選框');
   if (filter) {
     // 直接寫 value 會先更新 React 的值追蹤，接著的 input 事件會被當成沒有變更。
     const setValue = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')?.set;
-    setValue?.call(filter, '生命');
+    setValue?.call(filter, '紙燈');
     filter.dispatchEvent(new win.Event('input', { bubbles: true }) as unknown as Event);
     await new Promise(resolve => setTimeout(resolve, 0));
     const after = bagRows();
-    assert(after.length === 1 && after[0] === '50001', `篩選後只留生命藥水（實際 ${after.join(',') || '無'}）`);
+    assert(after.length === 1 && after[0] === '990101', `篩選後只留試演紙燈（實際 ${after.join(',') || '無'}）`);
   }
 
 
@@ -227,7 +227,7 @@ suite('FM7: 四個面板只顯示快照已有的欄位，長清單會虛擬化')
   assert(settings?.getAttribute('data-state') === 'active' && settings.textContent?.includes('另一份角色快照') === true,
     '刷新快照後維持練功頁並顯示目前角色');
   await selectPage('角色與物品');
-  assert(filter?.value === '生命', '返回物品欄時保留篩選');
+  assert(filter?.value === '紙燈', '返回物品欄時保留篩選');
   win.close();
 }
 
