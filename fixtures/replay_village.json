@@ -1,13 +1,13 @@
 {
  "format": "fairyland-replay/1",
  "description": "試演島的合成回放。人物、地圖與數值均為虛構。",
- "protocolVersion": 11,
+ "protocolVersion": 12,
  "characterId": "char-demo-1",
  "steps": [
   {
    "at": 0,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 0,
     "seq": 1,
@@ -21,7 +21,7 @@
   {
    "at": 30,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 30,
     "seq": 2,
@@ -213,7 +213,7 @@
   {
    "at": 60,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 60,
     "seq": 3,
@@ -232,7 +232,7 @@
   {
    "at": 120,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 120,
     "seq": 4,
@@ -574,7 +574,7 @@
   {
    "at": 2000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 2000,
     "seq": 5,
@@ -607,7 +607,7 @@
   {
    "at": 2600,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 2600,
     "seq": 6,
@@ -624,7 +624,7 @@
   {
    "at": 3200,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 3200,
     "seq": 7,
@@ -642,7 +642,7 @@
   {
    "at": 4500,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 4500,
     "seq": 8,
@@ -668,7 +668,7 @@
   {
    "at": 7000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 7000,
     "seq": 9,
@@ -682,7 +682,7 @@
   {
    "at": 8000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 8000,
     "seq": 10,
@@ -714,7 +714,7 @@
   {
    "at": 8100,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 8100,
     "seq": 11,
@@ -739,7 +739,7 @@
   {
    "at": 9200,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 9200,
     "seq": 12,
@@ -777,7 +777,7 @@
   {
    "at": 10000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 10000,
     "seq": 13,
@@ -802,7 +802,7 @@
   {
    "at": 12000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 12000,
     "seq": 14,
@@ -817,7 +817,7 @@
   {
    "at": 12500,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 12500,
     "seq": 15,
@@ -832,7 +832,7 @@
   {
    "at": 12600,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 12600,
     "seq": 16,
@@ -852,7 +852,7 @@
   {
    "at": 15000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 15000,
     "seq": 17,
@@ -871,7 +871,7 @@
   {
    "at": 15400,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 15400,
     "seq": 18,
@@ -1016,7 +1016,7 @@
   {
    "at": 17000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 17000,
     "seq": 19,
@@ -1033,7 +1033,7 @@
   {
    "at": 18500,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 18500,
     "seq": 20,
@@ -1050,7 +1050,7 @@
   {
    "at": 20000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 20000,
     "seq": 21,
@@ -1076,7 +1076,7 @@
   {
    "at": 23000,
    "message": {
-    "v": 11,
+    "v": 12,
     "characterId": "char-demo-1",
     "ts": 23000,
     "seq": 22,

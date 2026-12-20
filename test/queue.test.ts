@@ -204,10 +204,31 @@ function harness(opts: { initialInv?: Array<{ itemId: number; name: string; coun
     store,
     step,
     startSession,
+    receive: (m: unknown) => push(m),
     setEncounter: () => { scriptWorkEncounter = true; },
     endBattle: () => { ev({ type: 'BATTLE_ENDED', battleId: 9, outcome: 'FLEE' }); },
     setRejectNextWork: (code: string) => { rejectNextWork = code; },
   };
+}
+
+suite('Controller isolates incompatible snapshots and events');
+{
+  const h = harness();
+  h.startSession();
+  h.step(200);
+  const old = { v: PROTOCOL_VERSION - 1, characterId: 'c1', ts: 1200, seq: 10 };
+  h.receive({ ...old, kind: 'snapshot', reason: 'STARTED', snapshot: { ...baseVillage, mapId: 'demo-stale' } });
+  assert(h.fc.directory.mapName('demo-stale') === null, 'old snapshot cannot change the directory');
+  assert(h.fc.state.log.at(-1)?.level === 'warn', 'version mismatch is visible');
+  h.fc.parseAndSend('採集 青銅礦 2');
+  assert(h.fc.queueStatus().phase === 'RUNNING', 'queue active before stale event');
+  const battle = { ...old, kind: 'event', event: {
+    type: 'BATTLE_STARTED', battleId: 9, mapId: 'demo-harbor', enemies: [{ id: 'e', name: 'demo', level: 1 }],
+  } };
+  h.receive(battle);
+  assert(h.fc.queueStatus().phase === 'RUNNING', 'old event cannot pause the queue');
+  h.receive({ ...battle, v: PROTOCOL_VERSION });
+  assert(h.fc.queueStatus().phase === 'PAUSED_BATTLE', 'current event still pauses the queue');
 }
 
 suite('FX11 WorkQueue auto-buy tool + gather loop');

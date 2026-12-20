@@ -9,7 +9,7 @@ import { assert, done, suite } from './helpers';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 suite('public synthetic examples pass the vendored guards');
-assert(PROTOCOL_VERSION === 11, 'protocol version 11');
+assert(PROTOCOL_VERSION === 12, 'protocol version 12');
 assert(isHostCapabilities(ex.staticData.staticData.capabilities), 'capabilities');
 assert(isHeartbeatMessage(ex.heartbeat), 'heartbeat');
 assert(isSnapshotMessage(ex.snapshot), 'snapshot');

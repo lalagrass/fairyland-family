@@ -1,6 +1,6 @@
 {
  "heartbeat": {
-  "v": 11,
+  "v": 12,
   "characterId": "char-demo-1",
   "ts": 0,
   "kind": "heartbeat",
@@ -12,7 +12,7 @@
   "clockOnly": false
  },
  "snapshot": {
-  "v": 11,
+  "v": 12,
   "characterId": "char-demo-1",
   "ts": 0,
   "kind": "snapshot",
@@ -420,7 +420,7 @@
   }
  },
  "staticData": {
-  "v": 11,
+  "v": 12,
   "characterId": "char-demo-1",
   "ts": 0,
   "kind": "static-data",
@@ -610,7 +610,7 @@
  },
  "events": [
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -621,7 +621,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -637,7 +637,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -651,7 +651,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -674,7 +674,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -694,7 +694,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -715,7 +715,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -726,7 +726,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -739,7 +739,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -750,7 +750,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -779,7 +779,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -801,7 +801,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -813,7 +813,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -825,7 +825,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -842,7 +842,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -853,7 +853,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -865,7 +865,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -877,7 +877,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -900,7 +900,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -911,7 +911,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "event",
@@ -948,7 +948,7 @@
  ],
  "commands": [
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -958,7 +958,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -971,7 +971,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -982,7 +982,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -993,7 +993,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1004,7 +1004,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1016,7 +1016,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1028,7 +1028,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1039,7 +1039,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1054,7 +1054,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1064,7 +1064,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1077,7 +1077,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1088,7 +1088,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1099,7 +1099,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1112,7 +1112,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1125,7 +1125,7 @@
    }
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command",
@@ -1137,7 +1137,7 @@
  ],
  "commandResults": [
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command-result",
@@ -1145,7 +1145,7 @@
    "status": "ACCEPTED"
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command-result",
@@ -1154,7 +1154,7 @@
    "reasonCode": "NOT_IMPLEMENTED"
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command-result",
@@ -1163,7 +1163,7 @@
    "reasonCode": "INVALID_COMMAND"
   },
   {
-   "v": 11,
+   "v": 12,
    "characterId": "char-demo-1",
    "ts": 0,
    "kind": "command-result",
