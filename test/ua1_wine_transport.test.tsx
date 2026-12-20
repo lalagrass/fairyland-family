@@ -1,5 +1,6 @@
 import { Window } from 'happy-dom';
 import {
+  HEARTBEAT_TIMEOUT_MS,
   PROTOCOL_VERSION,
   packBlockedCells,
   unpackBlockedCells,
@@ -79,8 +80,10 @@ class FakePluginWs implements BridgeWebSocketLike {
   }
 }
 
+let nowMs = 10_000;
 let scheduled: Array<{ fn: () => void; ms: number }> = [];
 const transport = new WineTransport({
+  now: () => nowMs,
   baseUrl: 'http://127.0.0.1:4182',
   webSocketCtor: FakePluginWs as unknown as new (url: string) => BridgeWebSocketLike,
   reconnectMs: 500,
@@ -98,7 +101,6 @@ const mount = win.document.createElement('div');
 win.document.body.appendChild(mount);
 
 const ui = mountUi(mount as unknown as HTMLElement, '連線官方客戶端', a => controller.perform(a), t => controller.parseAndSend(t));
-let nowMs = 10_000;
 const controller = new FamilyController(transport, {
   now: () => nowMs,
   onChange: s => ui.render(s, controller.status(), {
@@ -129,7 +131,7 @@ assert(createdSockets[0].sent.length === 1, 'flushes buffered command on open');
 
 const wineCaps: HostCapabilities = {
   hostKind: 'wine',
-  supportedCommands: ['REQUEST_SNAPSHOT', 'REQUEST_STATIC_DATA'],
+  supportedCommands: ['REQUEST_SNAPSHOT', 'REQUEST_STATIC_DATA', 'BUY_ITEM'],
   readableFields: {
     mapId: 'VERIFIED',
     coord: 'OCR',
@@ -155,7 +157,7 @@ assert(unpackBlockedCells(terrain)![3] === 1, 'synthetic terrain bitset round-tr
 const env = { v: PROTOCOL_VERSION, characterId: 'wine-1', ts: nowMs };
 
 suite('UA1: Mock WS /plugin drives F27 roster, F6 world map, and F13 modern view');
-sock0.emitJson({
+const hello = {
   ...env,
   kind: 'heartbeat',
   sessionId: 'wine-sess-1',
@@ -163,9 +165,10 @@ sock0.emitJson({
   mapId: '99001',
   phase: 'PLAYING',
   inBattle: false,
-} as PluginMessage);
+} as PluginMessage;
+sock0.emitJson(hello);
 
-sock0.emitJson({
+const staticData = {
   ...env,
   kind: 'static-data',
   seq: 2,
@@ -203,9 +206,10 @@ sock0.emitJson({
     },
     regions: [{ regionId: 'test_reg', name: '測試區', villageMapId: '99001', mapIds: ['99001', '99002'] }],
   },
-} as PluginMessage);
+} as PluginMessage;
+sock0.emitJson(staticData);
 
-sock0.emitJson({
+const snapshot = {
   ...env,
   kind: 'snapshot',
   seq: 3,
@@ -259,7 +263,8 @@ sock0.emitJson({
     activity: { dialog: null, shop: null, battleResult: null, battle: null, command: null },
     nav: { status: 'AVAILABLE', reachableMaps: [{ mapId: '99002', name: '測試原野', hops: 1 }], pixelWidth: 800, pixelHeight: 320, terrain },
   },
-} as PluginMessage);
+} as PluginMessage;
+sock0.emitJson(snapshot);
 
 // Trigger explicit render in test DOM
 ui.render(controller.state, controller.status(), {
@@ -297,13 +302,89 @@ sock0.emitJson({
 } as PluginMessage);
 assert(controller.state.log.some(l => l.text.includes('NOT_IMPLEMENTED')), 'NOT_IMPLEMENTED rejection recorded in log');
 
-// Simulate WS drop + reconnect + clean stop
+suite('F39: only fresh, matching connections can mutate');
+const buy = { type: 'BUY_ITEM', itemId: 99111, count: 1 } as const;
+const uncertain = controller.send(buy, '測試購買');
+assert(!!uncertain, 'fully initialized connection accepts a purchase');
+const craft = { kind: 'QUEUE_CRAFT', recipeId: 99111, recipeName: '測試製作', count: 1, label: '測試佇列' } as const;
+controller.queue.enqueue({ kind: 'CRAFT', recipeId: 99111, recipeName: '測試製作', targetCount: 1 });
+assert(controller.queue.isActive(), 'standalone work has a scheduled step');
 sock0.close();
+assert(!controller.queue.isActive() && !!controller.perform(craft), 'disconnect stops queued work and refuses new work');
+assert(controller.status() === 'STOPPED', 'stops immediately without waiting for heartbeat expiry');
+assert(!controller.state.capabilities && !controller.state.snapshot, 'old capabilities and snapshot cleared');
+assert(controller.state.log.some(l => l.commandId === uncertain && l.text.includes('結果待確認')), 'interrupted purchase remains uncertain');
+nowMs += 250;
+assert(controller.send(buy, '斷線測試') === null, 'controller refuses the disconnected command');
+const rawBuy = { ...env, kind: 'command', commandId: 'never-queue', command: buy } as const;
+transport.send(rawBuy);
 assert(scheduled.length === 1 && scheduled[0].ms === 500, 'schedules reconnect on unexpected close');
 scheduled[0].fn();
 assert(createdSockets.length === 2, 'reconnect opens second WS instance');
+const sock1 = createdSockets[1].sock as FakePluginWs;
+sock1.emitOpen();
+assert(sock1.rec.sent.length === 0, 'no buffered writes on open');
+sock0.emitJson(hello);
+sock0.emitJson(staticData);
+sock0.emitJson(snapshot);
+sock0.close();
+assert(scheduled.length === 1 && !transport.ready(), 'late messages and close from old socket ignored');
+sock1.emitJson({ ...hello, sessionId: 'second' } as PluginMessage);
+sock1.emitJson(staticData);
+transport.send(rawBuy);
+assert(controller.send(buy, '尚無快照') === null && !transport.ready(), 'heartbeat and capabilities alone cannot enable purchases');
+sock1.emitJson({ ...snapshot, characterId: 'wrong' });
+assert(!transport.ready(), 'foreign snapshot ignored');
+sock1.emitJson(snapshot);
+assert(controller.status() === 'RUNNING', 'fresh complete handshake is usable');
+assert(controller.sendFor('wrong', buy, '錯誤角色') === null, 'wrong target cannot be sent');
+assert(!sock1.rec.sent.some(s => s.includes('BUY_ITEM')), 'no old mutation after handshake');
+assert(!!controller.send(buy, '新購買'), 'manual new purchase allowed');
+assert(sock1.rec.sent.filter(s => s.includes('BUY_ITEM')).length === 1, 'new purchase sent once');
+controller.perform({ kind: 'CHAR_STRATEGY_UPDATE', characterId: 'wine-1', patch: { battleStrategy: 'FLEE' }, label: '角色設定' });
+assert(controller.strategy() === 'FLEE', 'previous character has a non-default strategy');
+sock1.emitJson({ ...hello, characterId: 'another', sessionId: 'third' } as PluginMessage);
+assert(controller.status() === 'STOPPED' && !transport.ready(), 'identity change needs a new handshake');
+const nextStatic = structuredClone(staticData);
+const nextSnapshot = structuredClone(snapshot);
+if (nextStatic.kind !== 'static-data' || nextSnapshot.kind !== 'snapshot' || !nextSnapshot.snapshot.family) throw Error('invalid test data');
+nextStatic.characterId = nextSnapshot.characterId = 'another';
+nextStatic.staticData.capabilities.supportedCommands.push('GAME_COMMAND');
+nextSnapshot.snapshot.family.activeCharacterId = nextSnapshot.snapshot.family.members[0].characterId = 'another';
+sock1.emitJson(nextStatic);
+sock1.emitJson(nextSnapshot);
+const policies = sock1.rec.sent.map(s => JSON.parse(s)).filter(m => m.characterId === 'another' && m.command.type === 'GAME_COMMAND');
+assert(controller.strategy() === 'MANUAL' && policies.length === 1 && policies[0].command.command.strategy === 'MANUAL',
+  'a character with no saved policy never inherits the previous strategy');
+
+suite('F39: silent socket and late heartbeat');
+const secondPurchase = controller.send(buy, '逾時前操作');
+const sentBeforeTimeout = sock1.rec.sent.length;
+nowMs += HEARTBEAT_TIMEOUT_MS + 1;
+transport.send({ ...rawBuy, characterId: 'another' });
+assert(!transport.ready() && sock1.rec.sent.length === sentBeforeTimeout, 'expired session cannot send even before the next tick');
+controller.tick();
+assert(sock1.rec.closed && !controller.state.snapshot && !controller.state.capabilities, 'timeout retires the open socket and clears session data');
+assert(controller.state.log.some(l => l.commandId === secondPurchase && l.text.includes('結果待確認')), 'timeout preserves uncertainty');
+const nextHello = { ...hello, characterId: 'another', sessionId: 'third' } as PluginMessage;
+sock1.emitJson(nextHello);
+assert(controller.status() === 'STOPPED', 'late heartbeat cannot revive the previous session');
+scheduled.at(-1)!.fn();
+const sock2 = createdSockets[2].sock as FakePluginWs;
+sock2.emitOpen();
+sock2.emitJson(nextHello);
+assert(!transport.ready() && !controller.send(buy, '新連線'), 'same session ID still needs fresh data');
+sock2.emitJson(nextStatic);
+sock2.emitJson(nextSnapshot);
+assert(transport.ready() && !sock2.rec.sent.some(s => s.includes('BUY_ITEM')), 'fresh handshake does not replay purchases');
+nowMs += HEARTBEAT_TIMEOUT_MS + 1;
+sock2.emitJson(nextHello);
+assert(!transport.ready() && sock2.rec.closed, 'a delayed heartbeat arriving before tick also retires a stale socket');
+scheduled.at(-1)!.fn();
+const sock3 = createdSockets[3].sock as FakePluginWs;
+sock3.emitOpen();
 controller.stop();
-assert(createdSockets[1].closed, 'stop() closes active WebSocket cleanly');
+assert(sock3.rec.closed, 'stop() closes active WebSocket cleanly');
 
 ui.unmount();
 done();

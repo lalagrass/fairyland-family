@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Window } from 'happy-dom';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION, type PluginMessage, type SceneSnapshot } from '../src/protocol/index';
 import { packBlockedCells } from '../src/protocol/terrain';
 import { FamilyController } from '../src/controller';

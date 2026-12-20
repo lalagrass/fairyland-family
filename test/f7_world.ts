@@ -1,4 +1,4 @@
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import {
   PROTOCOL_VERSION,
   type CommandMessage,

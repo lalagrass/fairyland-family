@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 把 fairyland 的外掛協定（packages/shared/src/protocol）原樣複製進 src/protocol/。
+ * 把 fairyland 的外掛協定（packages/shared/src/protocol）的 TypeScript 檔原樣複製進 src/protocol/。
  *
  *   node scripts/sync-protocol.mjs           複製並在每個 .ts 檔頭寫入來源路徑與 fairyland commit
  *   node scripts/sync-protocol.mjs --check   只檢查是否同步；不同步就 exit 1。找不到 fairyland 時略過（exit 0）
@@ -29,7 +29,8 @@ if (!fs.existsSync(srcDir)) {
 const git = (...a) => { try { return execFileSync('git', ['-C', fairyland, ...a], { encoding: 'utf8' }).trim(); } catch { return ''; } };
 const commit = git('rev-parse', 'HEAD') || 'unknown';
 const dirty = git('status', '--porcelain', '--', srcRel) ? '（來源有未提交修改）' : '';
-const files = fs.readdirSync(srcDir).filter(f => f.endsWith('.ts') || f === 'examples.json').sort();
+// Test data is local to each repository. Strip the legacy JSON copy on sync.
+const files = fs.readdirSync(srcDir).filter(f => f.endsWith('.ts')).sort();
 
 const header = f => `${MARK} 自動產生，請勿手改；改協定請到 fairyland 修改後重新執行 npm run sync-protocol\n${MARK} 來源：fairyland/${srcRel}/${f} @ ${commit}${dirty}\n`;
 const stripHeader = text => text.split('\n').filter(l => !l.startsWith(MARK)).join('\n');
@@ -52,7 +53,7 @@ for (const f of files) {
   if (stripHeader(have) !== src) problems.push(`${f} 與 fairyland 不同`);
 }
 for (const f of fs.existsSync(dstDir) ? fs.readdirSync(dstDir) : []) {
-  if ((f.endsWith('.ts') || f === 'examples.json') && !files.includes(f)) problems.push(`多出 ${f}（fairyland 已沒有）`);
+  if ((f.endsWith('.ts') || f === 'examples.json') && !files.includes(f)) problems.push(`協定副本不應包含 ${f}`);
 }
 if (problems.length) {
   console.error(`[sync-protocol] 協定副本已過期：\n  - ${problems.join('\n  - ')}\n請執行 npm run sync-protocol`);

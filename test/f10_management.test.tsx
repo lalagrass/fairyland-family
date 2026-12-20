@@ -1,5 +1,5 @@
 import { Window } from 'happy-dom';
-import ex from '../src/protocol/examples.json';
+import ex from '../fixtures/protocol_examples.json';
 import { PROTOCOL_VERSION, type PluginCommand, type SnapshotMessage, type StaticSkillSummary } from '../src/protocol';
 import { inventoryAction, InventoryModule } from '../src/automation/modules/inventoryModule';
 import { DEFAULT_CHARACTER_STRATEGY, DEFAULT_INVENTORY_POLICY, CharacterStrategyStore } from '../src/automation/strategyStore';

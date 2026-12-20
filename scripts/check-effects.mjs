@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPTS_PATH = path.join(ROOT, 'src/render/effects/scripts/sp129_split_and_core.json');
-const EXAMPLES_PATH = path.join(ROOT, 'src/protocol/examples.json');
+const EXAMPLES_PATH = path.join(ROOT, 'fixtures/protocol_examples.json');
 
 const scripts = JSON.parse(fs.readFileSync(SCRIPTS_PATH, 'utf8'));
 if (!Array.isArray(scripts) || scripts.length === 0) {

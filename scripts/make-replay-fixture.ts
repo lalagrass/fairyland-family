@@ -1,84 +1,162 @@
 /**
- * 產生 fixtures/replay_village.json（假 fairyland 的事件序列）。
- *   npx tsx scripts/make-replay-fixture.ts            （需要並排的 ../fairyland，或設 FL_FAIRYLAND_DIR）
- *
- * 場景快照由 fairyland 的 buildSceneSnapshot 對真實地圖資料（吉恩村 10001、市鎮中心 20010）產生；
- * 事件序列是「依真實遊戲會送出的順序」手排的（走路、NPC 對話、金錢、換圖、戰鬥），不是實機錄製。
- * 真實遊戲的錄製請用 fairyland 的 scripts/plugin_bridge_check.mjs。
+ * Public examples and replay share one invented, deterministic world.
+ * npm run generate-fixtures works without a host checkout or original assets.
  */
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PROTOCOL_VERSION, PLUGIN_COMMAND_TYPES, isPluginMessage } from '../src/protocol/index';
 
-const fl = path.resolve(process.env.FL_FAIRYLAND_DIR || path.join(process.cwd(), '..', 'fairyland'));
-const shared = await import(path.join(fl, 'packages/shared/src/index.ts'));
-const { buildSceneSnapshot, buildStaticDataPayload, PROTOCOL_VERSION } = shared;
-const readMap = (id: string) => JSON.parse(fs.readFileSync(path.join(fl, `packages/shared/src/data/maps/${id}.json`), 'utf8'));
-
-const characterId = 'replay-char-1';
-const village = readMap('10001');
-const town = readMap('20010');
-const catalog = { maps: { '20001': { name: '雜貨店' }, '20007': { name: '醫院' }, '20009': { name: '打鐵舖' }, '20010': { name: '吉恩村市鎮中心' }, '10001': { name: '吉恩村' } } };
-const profile = { name: '阿草', level: 5, coins: 1200, hp: 90, mp: 40, stats: { str: 8, con: 8, int: 5, agi: 6, cha: 5, luk: 5 }, inventory: [], modelId: 'PHM011', weaponModel: 'WP01' };
-// 本 repo 公開：原版提取的完整配方表與全地圖列表不放進 fixture，只留極少數示範（AGENTS.md：不轉載提取資料）。
-const FIXTURE_RECIPE_LIMIT = 3;
-const FIXTURE_MAPS = ['10001', '20010', '20001', '20007', '20009'];
-const buildStatic = () => {
-  const full = buildStaticDataPayload({ catalog });
-  return {
-    ...full,
-    recipes: (full.recipes ?? []).slice(0, FIXTURE_RECIPE_LIMIT),
-    // 公開 repo 不放傳送點座標：只留節點，portals 一律清空。
-    portalGraph: (full.portalGraph ?? []).filter((n: { mapId: string }) => FIXTURE_MAPS.includes(n.mapId)).map((n: object) => ({ ...n, portals: [] })),
-    skills: (full.skills ?? []).slice(0, 6),
-    assets: full.assets,
-    // v7：區域清單同樣只留示範地圖，不轉載完整的區域地圖表。
-    regions: (full.regions ?? [])
-      .map((r: { mapIds: string[] }) => ({ ...r, mapIds: r.mapIds.filter(m => FIXTURE_MAPS.includes(m)) }))
-      .filter((r: { mapIds: string[] }) => r.mapIds.length > 0),
-  };
-};
-const snap = (scene: unknown, x: number, y: number) =>
-  buildSceneSnapshot({ scene, profile: { ...profile }, position: { x, y, dir: 2 }, catalog, includeStatic: false });
-
-let seq = 0;
+const village = { mapId: 'demo-harbor', mapName: '風鈴港' };
+const town = { mapId: 'demo-square', mapName: '星燈廣場' };
+const region = { regionId: 'demo', name: '試演島' };
+const characterId = 'char-demo-1';
 const base = { v: PROTOCOL_VERSION, characterId, ts: 0 };
-const ev = (at: number, event: unknown) => ({ at, message: { ...base, kind: 'event', seq: ++seq, event } });
-const sn = (at: number, reason: string, snapshot: unknown) => ({ at, message: { ...base, kind: 'snapshot', seq: ++seq, reason, snapshot } });
-const sd = (at: number, staticData: unknown) => ({ at, message: { ...base, kind: 'static-data', seq: ++seq, staticData } });
-const al = village.npcs.find((n: any) => n.name === '阿爾');
-const chief = town.npcs.find((n: any) => n.role === 'CHIEF');
-
-const steps = [
-  ev(0, { type: 'GAME_STARTED', sessionId: 'replay-session' }),
-  sd(30, buildStatic()),
-  ev(60, { type: 'LOCATION_CHANGED', mapId: '10001', mapName: '吉恩村', fromMapId: null, x: 3880, y: 3740, cause: 'LOAD' }),
-  sn(120, 'STARTED', snap(village, 3880, 3740)),
-  ev(2000, { type: 'MOVED', mapId: '10001', x: 3700, y: 3700, dir: 2, action: 'WALK', movePath: { waypoints: [{ x: 3880, y: 3740 }, { x: 3700, y: 3700 }], startedAt: 1400, endsAt: 2000, speedPxPerSec: 300 } }),
-  ev(2600, { type: 'MOVED', mapId: '10001', x: 3500, y: 3650, dir: 2, action: 'WALK' }),
-  ev(3200, { type: 'MOVED', mapId: '10001', x: 3300, y: 3600, dir: 2, action: 'IDLE' }),
-  ev(4500, { type: 'DIALOG_OPENED', npcId: al.id, npcName: al.name, role: al.role, lines: al.dialogues, options: [{ id: 'CLOSE', label: '告辭' }], optionsAvailable: true }),
-  ev(7000, { type: 'DIALOG_CLOSED', npcId: al.id }),
-  ev(8000, { type: 'BATTLE_STARTED', battleId: 1, mapId: '10001', enemies: [{ id: 'e1', name: '土來姆', level: 2, modelId: 'MBS101' }], allies: [{ id: 'player', name: '阿草', hp: 90, maxHp: 90, mp: 40, maxMp: 40, modelId: 'PHM011', weaponModel: 'WP01' }] }),
-  ev(8100, { type: 'BATTLE_TURN_READY', battleId: 1, round: 1, enemies: [{ slot: 0, id: 'e1', name: '土來姆', hp: 30, maxHp: 30, modelId: 'MBS101' }], canFlee: true }),
-  ev(9200, { type: 'BATTLE_TIMELINE', battleId: 1, round: 1, events: [{ tMs: 250, type: 'ATTACK_HIT', actorId: 'player', targetId: 'e1', actionName: '普通攻擊', damage: 18 }] }),
-  ev(10000, { type: 'BATTLE_TURN_READY', battleId: 1, round: 2, enemies: [{ slot: 0, id: 'e1', name: '土來姆', hp: 12, maxHp: 30, modelId: 'MBS101' }], canFlee: true }),
-  ev(12000, { type: 'BATTLE_ENDED', battleId: 1, outcome: 'WIN' }),
-  ev(12500, { type: 'GOLD_CHANGED', gold: 1350, delta: 150 }),
-  ev(12600, { type: 'INVENTORY_CHANGED', changes: [{ itemId: 100000, delta: 2, count: 2 }] }),
-  ev(15000, { type: 'LOCATION_CHANGED', mapId: '20010', mapName: '吉恩村市鎮中心', fromMapId: '10001', x: 880, y: 1040, cause: 'MAP_CHANGE' }),
-  sn(15400, 'MAP_CHANGED', snap(town, 880, 1040)),
-  ev(17000, { type: 'MOVED', mapId: '20010', x: 1000, y: 900, dir: 1 }),
-  ev(18500, { type: 'MOVED', mapId: '20010', x: 1060, y: 740, dir: 1 }),
-  ev(20000, { type: 'DIALOG_OPENED', npcId: chief.id, npcName: chief.name, role: chief.role, lines: chief.dialogues, options: [{ id: 'CLOSE', label: '告辭' }], optionsAvailable: true }),
-  ev(23000, { type: 'DIALOG_CLOSED', npcId: chief.id }),
-];
-
-const fixture = {
-  format: 'fairyland-replay/1',
-  description: '吉恩村→市鎮中心的示範序列：走路、阿爾對話、一場戰鬥、金錢道具、換圖、村長對話。快照來自真實地圖資料；事件順序為手排。回放模式只回應 REQUEST_SNAPSHOT，其他指令回 NOT_IMPLEMENTED（不模擬遊戲）。',
-  protocolVersion: PROTOCOL_VERSION,
-  characterId,
-  steps,
+const sessionId = 'demo-session';
+const actor = (i: number, name: string, role = 'VILLAGER') => {
+  const gridX = 4 + i * 2, gridY = 9 + i * 3;
+  return { id: 'demo-person-' + i, name, role, gridX, gridY, x: gridX * 80, y: gridY * 20,
+    isAnimal: role === 'ANIMAL', talkable: true, isShop: role === 'SHOP' };
 };
-fs.writeFileSync(path.join(process.cwd(), 'fixtures/replay_village.json'), JSON.stringify(fixture, null, 1) + '\n');
-console.log(`fixtures/replay_village.json：${steps.length} 步`);
+const guide = actor(1, '阿鈴');
+const seller = actor(2, '阿舟', 'SHOP');
+const chief = actor(18, '燈塔長小滿', 'CHIEF');
+const people = [guide, seller, actor(3, '港貓', 'ANIMAL'),
+  ...Array.from({ length: 10 }, (_, i) => actor(i + 4, '船員' + (i + 1)))];
+const goods = [{ itemId: 990101, name: '試演紙燈', price: 7, category: 'SUPPLY' }];
+const shop = { npcId: seller.id, npcName: seller.name, goodsStatus: 'RECONSTRUCTED_DEMO', goods };
+const exit = (target: typeof village, i: number) => ({
+  id: 'demo-exit-' + i, name: target.mapName, targetMapId: target.mapId, targetMapName: target.mapName,
+  x: 120 + i * 160, y: 640 + i * 80,
+});
+const exits = [exit(town, 1), exit({ mapId: 'demo-store', mapName: '紙燈店' }, 2),
+  exit({ mapId: 'demo-dock', mapName: '帆船塢' }, 3), exit({ mapId: 'demo-park', mapName: '雲園' }, 4)];
+const back = [exit(village, 5)];
+const node = (area: typeof village, list: typeof exits) => ({
+  mapId: area.mapId, name: area.mapName, targets: list.map(e => e.targetMapId),
+  portals: list.map(e => ({ ...e, targetStatus: [town.mapId, village.mapId].includes(e.targetMapId) ? 'IMPORTED' : 'NOT_IMPORTED' })),
+});
+const portalGraph = [node(village, exits), node(town, back)];
+const commonQuest = { npcId: guide.id, npcName: guide.name, minLevel: 1, objectives: [],
+  rewardExp: 0, rewardCoins: 0, placeholderFields: ['rewardExp', 'rewardCoins'] };
+const quests = [
+  { ...commonQuest, questId: 990201, title: '掛起紙燈', status: 'IN_PROGRESS',
+    step: { index: 2, total: 3, type: 'DELIVER_ITEM', description: '送紙燈到廣場', mapId: town.mapId,
+      npcId: chief.id, npcName: chief.name, itemId: goods[0].itemId, itemName: goods[0].name, count: 1 } },
+  { ...commonQuest, questId: 990202, title: '等待啟航', status: 'AVAILABLE',
+    blocked: { reason: 'MIN_REPUTATION', message: '示範門檻未達' },
+    placeholderFields: ['minReputation', 'blockedMessage', 'rewardExp', 'rewardCoins'] },
+];
+const profile = { name: '小帆', level: 5, hp: 90, maxHp: 100, mp: 40, maxMp: 50, gold: 1200,
+  x: 240, y: 180, dir: 2, inBattle: false, action: 'IDLE' };
+const inventory = [{ itemId: goods[0].itemId, name: goods[0].name, count: 3 }, { itemId: 990102, name: null, count: 5 }];
+function scene(square: boolean) {
+  const links = square ? back : exits;
+  return { schema: 'scene-snapshot', ...(square ? town : village), region,
+    character: square ? { ...profile, gold: 1350, x: 160, y: 320 } : profile,
+    npcs: square ? [chief] : people, exits: links,
+    gatherPoints: { status: 'UNAVAILABLE', reason: 'DEMO', points: [] },
+    shops: square ? [] : [shop], quests,
+    nav: { status: 'AVAILABLE', pixelWidth: 2560, pixelHeight: 1600,
+      reachableMaps: links.map(e => ({ mapId: e.targetMapId, name: e.targetMapName, hops: 1 })) },
+    inventory: square ? [{ ...inventory[0], count: 4 }, inventory[1]] : inventory,
+    activity: { dialog: null, shop: null, battle: null, battleResult: null, command: null },
+  };
+}
+const skill = { id: 990301, name: '試演閃光', kind: 'SKILL', mpCost: 3, targetScope: 'SINGLE',
+  maxTargets: 1, animId: 'demo-spark', weaponFamily: 'sword', reqLevel: 1 };
+const staticData = {
+  schema: 'static-data', version: 'demo', portalGraph, skills: [skill],
+  regions: [{ ...region, villageMapId: village.mapId, mapIds: [village.mapId, town.mapId] }],
+  recipes: [{ recipeId: 990401, resultItemId: 990101, name: goods[0].name, skillId: 990302, skillName: '摺紙',
+    reqLevel: 1, ingredients: [{ itemId: 990102, name: '試演紙', count: 2, resolved: true }], unresolvedIngredients: [] }],
+  assets: { version: 'demo', baseUrl: '/assets', readOnly: true, paths: {
+    spriteManifest: '/assets/sprites/{modelId}/manifest.json', spriteAtlas: '/assets/sprites/{modelId}/{atlasFile}',
+    mapScene: '/assets/maps/{mapId}/map_{mapId}.json', mapAsset: '/assets/maps/{mapId}/{file}',
+    spellManifest: '/assets/spells/{spellId}/manifest.json', spellAtlas: '/assets/spells/{spellId}/{atlasFile}',
+    worldCatalog: '/assets/world/world_catalog.json', battleBg: '/assets/battlegrounds/{bgFile}',
+    itemIcon: '/assets/items/{itemId}.png', digitsManifest: '/assets/ui/digits/digits_manifest.json',
+  }, spriteLayerOrder: ['body', 'hair', 'head', 'armor', 'cape', 'weapon', 'offhand'],
+  supportedBlendModes: ['normal', 'additive', 'screen', 'luma_alpha'] },
+  capabilities: { hostKind: 'web', supportedCommands: PLUGIN_COMMAND_TYPES, battleExecution: 'turn_by_turn',
+    readableFields: Object.fromEntries(['mapId', 'coord', 'hpMp', 'level', 'gold', 'inventory', 'dialogOpen',
+      'dialogOptions', 'questFlags', 'bodyState', 'satiety', 'pet'].map(field => [field, 'VERIFIED'])) },
+};
+const dialog = (npc: typeof guide, line: string) => ({ type: 'DIALOG_OPENED', npcId: npc.id, npcName: npc.name,
+  role: npc.role, lines: [line], options: [{ id: 'CLOSE', label: '離開' }], optionsAvailable: true });
+const foe = { id: 'demo-foe', name: '紙風車', level: 2 };
+const turn = (round: number, hp: number) => ({ type: 'BATTLE_TURN_READY', battleId: 1, round,
+  enemies: [{ slot: 0, id: foe.id, name: foe.name, hp, maxHp: 30 }], canFlee: true });
+const moved = (x: number, y: number, mapId = village.mapId) => ({ type: 'MOVED', mapId, x, y, dir: 2 });
+let seq = 0;
+const step = (at: number, data: object) => ({ at, message: { ...base, ts: at, seq: ++seq, ...data } });
+const ev = (at: number, event: object) => step(at, { kind: 'event', event });
+const begin = { type: 'GAME_STARTED', sessionId };
+const battle = { type: 'BATTLE_STARTED', battleId: 1, mapId: village.mapId, enemies: [foe],
+  allies: [{ id: 'player', name: profile.name, hp: 90, maxHp: 100, mp: 40, maxMp: 50 }] };
+const timeline = { type: 'BATTLE_TIMELINE', battleId: 1, round: 1,
+  events: [{ tMs: 0, type: 'ROUND_START' }, { tMs: 120, type: 'ACTION_START', actorId: 'player',
+    targetId: foe.id, actionName: skill.name, skillId: skill.id, effectId: skill.animId },
+    { tMs: 250, type: 'DAMAGE', actorId: 'player', targetId: foe.id, damage: 18, isCrit: false }] };
+const win = { type: 'BATTLE_ENDED', battleId: 1, outcome: 'WIN' };
+const gold = { type: 'GOLD_CHANGED', gold: 1350, delta: 150 };
+const item = { type: 'INVENTORY_CHANGED', changes: [{ itemId: goods[0].itemId, delta: 1, count: 4 }] };
+const travel = { type: 'LOCATION_CHANGED', ...town, fromMapId: village.mapId, x: 160, y: 320, cause: 'MAP_CHANGE' };
+const welcome = dialog(chief, '把紙燈掛在這裡吧。');
+const close = { type: 'DIALOG_CLOSED', npcId: chief.id };
+const steps = [
+  ev(0, begin), step(30, { kind: 'static-data', staticData }),
+  ev(60, { type: 'LOCATION_CHANGED', ...village, fromMapId: null, x: profile.x, y: profile.y, cause: 'LOAD' }),
+  step(120, { kind: 'snapshot', reason: 'STARTED', snapshot: scene(false) }),
+  ev(2000, { ...moved(360, 210), action: 'WALK', movePath: { waypoints: [{ x: profile.x, y: profile.y }, { x: 360, y: 210 }],
+    startedAt: 1400, endsAt: 2000, speedPxPerSec: 206 } }),
+  ev(2600, moved(420, 225)), ev(3200, { ...moved(guide.x, guide.y), action: 'IDLE' }),
+  ev(4500, dialog(guide, '一起去廣場看紙燈。')), ev(7000, { type: 'DIALOG_CLOSED', npcId: guide.id }),
+  ev(8000, battle), ev(8100, turn(1, 30)), ev(9200, timeline), ev(10000, turn(2, 12)), ev(12000, win),
+  ev(12500, gold), ev(12600, item), ev(15000, travel),
+  step(15400, { kind: 'snapshot', reason: 'MAP_CHANGED', snapshot: scene(true) }),
+  ev(17000, moved(800, 900, town.mapId)), ev(18500, moved(chief.x, chief.y, town.mapId)),
+  ev(20000, welcome), ev(23000, close),
+];
+const replay = { format: 'fairyland-replay/1', description: '試演島的合成回放。人物、地圖與數值均為虛構。',
+  protocolVersion: PROTOCOL_VERSION, characterId, steps };
+const commands = [
+  { type: 'REQUEST_SNAPSHOT' }, { type: 'WALK_TO', mapId: village.mapId, x: guide.x, y: guide.y },
+  { type: 'TALK_TO_NPC', npcId: guide.id }, { type: 'CHOOSE_DIALOG_OPTION', optionId: 'CLOSE' },
+  { type: 'ACCEPT_QUEST', questId: quests[0].questId }, { type: 'BUY_ITEM', itemId: goods[0].itemId, count: 2 },
+  { type: 'SELL_ITEM', itemId: 990102, count: 1 }, { type: 'WORK_ONCE', skillId: 990302 },
+  { type: 'BATTLE_ACTION', battleId: 1, action: { kind: 'ATTACK', targetSlot: 0 } }, { type: 'BATTLE_FLEE' },
+  { type: 'GAME_COMMAND', command: { type: 'HEAL_PARTY' } }, { type: 'BATTLE_FLEE', battleId: 1 },
+  { type: 'SWITCH_VIEW_CHARACTER', characterId: 'demo-alt' }, { type: 'WAREHOUSE_DEPOSIT', itemId: 990101, count: 2, gold: 5 },
+  { type: 'WAREHOUSE_WITHDRAW', itemId: 990101, count: 1, gold: 2 }, { type: 'REQUEST_STATIC_DATA' },
+];
+const events = [begin, travel, moved(800, 900, town.mapId), welcome,
+  { type: 'DIALOG_UPDATED', npcId: chief.id, lines: ['紙燈亮了。'], options: welcome.options },
+  { type: 'SHOP_OPENED', ...shop }, { type: 'SHOP_CLOSED', npcId: seller.id },
+  { type: 'COMMAND_COMPLETED', commandId: 'demo-1', outcome: 'DONE', code: 'ARRIVED' },
+  close, battle, turn(1, 30), win, gold, item, { type: 'COMMAND_ACCEPTED', commandId: 'demo-0' },
+  { type: 'COMMAND_REJECTED', commandId: 'demo-1', reasonCode: 'WRONG_MAP' },
+  { type: 'GAME_STOPPED', sessionId, reason: 'PAGE_HIDE' },
+  { type: 'WAREHOUSE_CHANGED', gold: 25, items: inventory }, { type: 'ACTIVE_CHARACTER_CHANGED', characterId: 'demo-alt' }, timeline];
+const examples = {
+  heartbeat: { ...base, kind: 'heartbeat', sessionId, seq: 1, mapId: village.mapId, phase: 'PLAYING', inBattle: false, clockOnly: false },
+  snapshot: { ...base, kind: 'snapshot', seq: 2, reason: 'REQUESTED', inReplyTo: 'demo-0',
+    snapshot: { ...scene(false), nav: { ...scene(false).nav, portalGraph } } },
+  staticData: { ...base, kind: 'static-data', seq: 3, staticData },
+  events: events.map((event, i) => ({ ...base, kind: 'event', seq: i + 4, event })),
+  commands: commands.map((command, i) => ({ ...base, kind: 'command', commandId: 'demo-' + i, command })),
+  commandResults: [null, 'NOT_IMPLEMENTED', 'INVALID_COMMAND', 'TOO_FAR'].map((reasonCode, i) =>
+    ({ ...base, kind: 'command-result', commandId: 'demo-' + i, status: reasonCode ? 'REJECTED' : 'ACCEPTED',
+      ...(reasonCode ? { reasonCode } : {}) })),
+};
+
+for (const msg of [...steps.map(s => s.message), examples.heartbeat, examples.snapshot, examples.staticData,
+  ...examples.events, ...examples.commands, ...examples.commandResults]) {
+  if (!isPluginMessage(msg)) throw new Error('Invalid synthetic example: ' + JSON.stringify(msg).slice(0, 200));
+}
+for (const [filename, data] of [['replay_village.json', replay], ['protocol_examples.json', examples]] as const) {
+  const file = fileURLToPath(new URL('../fixtures/' + filename, import.meta.url));
+  const text = JSON.stringify(data, null, 1) + '\n';
+  if (process.argv.includes('--check')) {
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) throw new Error('Regenerate ' + filename);
+  } else fs.writeFileSync(file, text);
+}

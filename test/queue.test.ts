@@ -24,10 +24,10 @@ const villageWithFx6: SceneSnapshot = {
     status: 'AVAILABLE',
     points: [
       {
-        id: 'gather_10001_starter_mine',
-        name: '吉恩村 採礦點#1',
-        mapId: '10001',
-        mapName: '吉恩村',
+        id: 'demo-mine',
+        name: '風鈴港 採礦點#1',
+        mapId: 'demo-harbor',
+        mapName: '風鈴港',
         x: 3560,
         y: 3880,
         skillId: 5,
@@ -107,12 +107,12 @@ function harness(opts: { initialInv?: Array<{ itemId: number; name: string; coun
         result(cmd, 'ACCEPTED');
         if (scriptWorkEncounter) {
           scriptWorkEncounter = false;
-          ev({ type: 'BATTLE_STARTED', battleId: 9, mapId: '10001', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
+          ev({ type: 'BATTLE_STARTED', battleId: 9, mapId: 'demo-harbor', enemies: [{ id: 'e', name: '波姆', level: 1 }] });
           completed(cmd, 'ENCOUNTER', 'INTERRUPTED');
           return;
         }
         px = c.x; py = c.y;
-        ev({ type: 'MOVED', mapId: '10001', x: px, y: py, dir: 0 });
+        ev({ type: 'MOVED', mapId: 'demo-harbor', x: px, y: py, dir: 0 });
         completed(cmd, 'ARRIVED');
         return;
       }
@@ -180,7 +180,7 @@ function harness(opts: { initialInv?: Array<{ itemId: number; name: string; coun
       if (targetAt === Infinity) break;
       t = Math.max(t, targetAt);
       if (nextHb <= t) {
-        push({ ...B, ts: t, kind: 'heartbeat', sessionId: currentSid, seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+        push({ ...B, ts: t, kind: 'heartbeat', sessionId: currentSid, seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
         nextHb = t + 900;
       }
       if (next && next.at <= t) {
@@ -189,12 +189,12 @@ function harness(opts: { initialInv?: Array<{ itemId: number; name: string; coun
       }
     }
     t = end;
-    push({ ...B, ts: t, kind: 'heartbeat', sessionId: currentSid, seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+    push({ ...B, ts: t, kind: 'heartbeat', sessionId: currentSid, seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
   };
   const startSession = (sid = 's1') => {
     currentSid = sid;
     fc.start();
-    push({ ...B, ts: t, kind: 'heartbeat', sessionId: currentSid, seq: seq++, mapId: '10001', phase: 'PLAYING', inBattle: false });
+    push({ ...B, ts: t, kind: 'heartbeat', sessionId: currentSid, seq: seq++, mapId: 'demo-harbor', phase: 'PLAYING', inBattle: false });
     ev({ type: 'GAME_STARTED', sessionId: currentSid });
     sendSnap('STARTED');
   };
