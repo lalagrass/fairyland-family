@@ -1,6 +1,6 @@
 # Agent 協作流程（`AGENT_WORKFLOW.md`）
 
-> fairyland 與 fairyland-family 兩個 repo 放同一份，改一邊就要同步另一邊。最後更新 2026-11-23。
+> fairyland 與 fairyland-family 兩個 repo 放同一份，改一邊就要同步另一邊。最後更新 2026-12-20。
 
 交接資料都放在 GitHub issue，不靠對話記憶：**一個 milestone 一個 issue**，總表是 [Roadmap #16](https://github.com/lalagrass/fairyland/issues/16)。
 
@@ -31,7 +31,14 @@ Label：`status:ready`／`status:in-progress`／`status:review`／`status:blocke
 
 **還原與資料**
 - **工具優先**：跑一次提取／匯入工具就要能重建全部原版內容。原版內容的任何修正都改在工具裡再重新產生；不手改工具產出、不在執行期硬寫補丁。只有兩種客製允許，且要標來源與原因：family 需要的介面或資料；不連官方伺服器而在本機模擬層補的伺服器資料（任務、採集時間等）。
-- **數值要有出處，不做新推估**（2026-11-20）：來源依序是原版客戶端檔案 → 原版執行檔傾印（exe dump）→ 封存的攻略網頁（附網址，例如 Wayback）→ 都找不到就維持佔位（`PLACEHOLDER`）並寫查過哪些來源。模擬層每筆帶 `source`、`retrievedAt`、`confidence`、`note`。不新增 `ESTIMATED`；截圖量測只用來驗證，不當資料來源。
+- **數值要有出處，不做新推估**。按 Roadmap #16 的資料來源原則依序查核，原版提取值優先，衝突時保留雙方紀錄。
+  1. 原版客戶端檔案。
+  2. 原版執行檔的本機傾印。
+  3. 官方現行版觀測，經 Yuying 審核後才能寫入。
+  4. 早期攻略與封存資料，要有明確數值和可查閱的網址。
+  5. 後期玩家資料，信心降一級。
+  6. 找不到就保留 `PLACEHOLDER`，在 `whyNotFound` 記下查過的來源與缺口。
+- 外部數值在私有端記錄 `sourceId`、`source`（頁面網址）、`retrievedAt`、`confidence`、`note`。不新增 `ESTIMATED`。一般截圖只用來驗證，經 Yuying 核准的官方截圖與錄影可用於介面量測。
 - fairyland 不公開原版素材。原版職業與技能不動；自訂內容放在獨立、可選的自訂角色模組。可搭配本機 Wine 視窗進行放大顯示與背景自動化（如自動巡走、自動打怪練功），開發過程不設額外人為限制。
 
 **公開範圍**

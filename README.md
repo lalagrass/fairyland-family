@@ -6,22 +6,42 @@
 - 產品藍圖：[`docs/product/BLUEPRINT.md`](docs/product/BLUEPRINT.md)（現行方向在 1.1 節）；多人與商業長期規劃：[`docs/product/FUTURE.md`](docs/product/FUTURE.md)
 - 進度與待辦：[Roadmap lalagrass/fairyland#16](https://github.com/lalagrass/fairyland/issues/16)
 
-## 怎麼跑
+## 建置與檢查
+
+Family 可獨立建置與測試。從本 repo 根目錄執行。
 
 ```bash
 npm ci
+npm run check-assets
+npm run check-effects
 npm run build            # 輸出 dist，base 為 /family/
-npm test                 # 單元測試
-npm run check-assets     # 公開 repo 檢查：不能有原版圖、音訊、封包
-npm run check-protocol   # 與並排的 ../fairyland 協定副本比對（找不到 fairyland 時略過）
-npm run sync-protocol    # 從 fairyland 重新複製協定（來源路徑與 commit 寫在檔頭）
+npm test
 ```
 
-1. 在 `../fairyland` 執行 `npm run client`，它會把本 repo 的 `dist` 掛在同源 `/family/`（位置可用 `FL_FAMILY_DIST` 改）。
-2. 開兩個分頁：`http://localhost:3000/?dev=1`（遊戲，`?dev=1` 顯示收發紀錄）與 `http://localhost:3000/family/`。兩個分頁必須同源，`BroadcastChannel` 才通。
-3. 不開遊戲時可用 `/family/?replay=1` 播放 `fixtures/replay_village.json`（`&speed=2`、`&loop=1`），只回應快照請求，不模擬遊戲。
+## 連線與回放
 
-協定一律在 fairyland 改，再在這裡 `npm run sync-protocol`。
+### Web 雙分頁
+
+在已備妥依賴與本機素材的 `../fairyland` 執行 `npm run client`。宿主會把上一步建置的 `dist` 掛在同源 `/family/`，也可用 `FL_FAMILY_DIST` 指定目錄。
+
+用同一個瀏覽器開啟 `http://localhost:3000/?dev=1` 與 `http://localhost:3000/family/`。`?dev=1` 可顯示收發紀錄。兩頁的通訊協定、主機名稱與連接埠都須一致，才能透過 `BroadcastChannel` 通訊。
+
+### 獨立回放
+
+在本 repo 執行 `npm run dev`，開啟 `http://localhost:3100/family/?replay=1`。可加 `&speed=2&loop=1` 加速並循環播放。回放使用 `fixtures/replay_village.json`，可回覆已有資料的 `REQUEST_SNAPSHOT` 和 `REQUEST_STATIC_DATA`，不執行遊戲操作。
+
+沒有宿主也能回放事件。若要一併檢視本機素材，請確認宿主已啟動。[Vite](vite.config.ts) 的 `/assets` 代理預設連到 `http://localhost:5173`。宿主使用 3000 埠時，改用 `FAIRYLAND_ORIGIN=http://localhost:3000 npm run dev` 啟動 Family。這只轉送素材請求，雙分頁驗證仍要使用同源網址。
+
+### Wine
+
+本機橋接已啟用時，開啟 `/family/?host=wine` 即可透過本機 WebSocket `/plugin` 連線。可用的指令和資料依宿主回報的 `capabilities` 而定。
+
+## 配對協定
+
+協定由 fairyland 維護，版本見[同步副本的 `PROTOCOL_VERSION`](src/protocol/types.ts)。[同步腳本](scripts/sync-protocol.mjs)預設尋找 `../fairyland`，也可用 `FL_FAIRYLAND_DIR` 指定宿主目錄。
+
+- 檢查既有副本時執行 `npm run check-protocol`。顯示「略過」代表未執行比對。
+- 只有協定變更時才執行 `npm run sync-protocol`，請勿直接編輯副本。此版也會複製 `examples.json`，公開前須檢查差異，避免帶入私有資料。
 
 ## 現在做得到的
 
@@ -29,7 +49,7 @@ npm run sync-protocol    # 從 fairyland 重新複製協定（來源路徑與 co
 - **戰鬥託管**（`src/battler.ts`）：每角色策略（手動／普通攻擊／逃跑），低血先用恢復道具；開場捕捉。
 - **工作佇列**（`src/queue.ts`）：採集、製作、缺工具先去買、背包滿存家族倉庫、停工原因。
 - **任務**：任務面板、單筆自動推進，以及無人任務鏈（讀宿主快照的任務目錄、採集點與商店，依前置順序執行）。
-- **多角色家族**（`src/dispatch.ts`）：每位角色一份派工（採集／任務鏈／新手循環／待機），停止條件與停工原因各自記錄，重開分頁後接回。宿主限制：背景角色只能採集，同一時間只有視角角色能跑任務（藍圖 2.6）。
+- **多角色家族**可在 Web 宿主同時派多位角色採集或跑任務鏈。每位角色各有派工與停止條件，任務鏈由[獨立通道](src/lanes.ts)處理。切換觀看角色不會轉移派工。詳見[藍圖 §2.6](docs/product/BLUEPRINT.md)。
 - **面板**：目前角色工作台（總覽、技能、物品欄、家族倉庫、策略）、派工面板、事件欄；寬螢幕是電腦版，窄螢幕是手機版。
 - **畫面**（`src/render/`）：觀察視窗與戰鬥畫面；每位角色可切「原版」（從 fairyland 同源讀素材）或「現代」（程式產生的圖形）檢視（藍圖 2.7）。
 
@@ -41,6 +61,6 @@ npm run sync-protocol    # 從 fairyland 重新複製協定（來源路徑與 co
 
 ## 已知限制
 
-- 背景角色遇敵時佇列只會暫停，不會自動戰鬥；多角色同時跑任務要等 fairyland FX17（#52）。
-- 只在本機、同一個瀏覽器；不跨裝置，關掉 fairyland 分頁遊戲就停。
+- Wine 連線中斷時，尚未送出的操作可能暫存並在重連後送出。請核對角色和實際結果，避免重複操作。
+- Web 遊戲時鐘由宿主分頁推進。關掉宿主後遊戲停止，保存派工狀態不會產生離線進度。
 - 數值都來自 fairyland 宿主；宿主標為佔位的（例如逃跑公式）在這裡一樣是佔位。
