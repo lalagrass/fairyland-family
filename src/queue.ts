@@ -919,13 +919,14 @@ export class WorkQueue {
       }
     }
 
-    // Fallback: try known shopkeeper '收破爛阿利' across maps
-    if (snap.mapId !== '10001') {
-      const key = 'buy:10001';
+    // Fallback：目錄裡已知（宿主快照提供或走過）、不在這張圖的商店 NPC。
+    const known = this.host.navigator.knownShop(snap.mapId);
+    if (known) {
+      const key = `buy:${known.mapId}:${known.name}`;
       if (!this.host.navigator.isActive() || this.navStartedKey !== key) {
         this.navStartedKey = key;
-        const err = this.host.navigator.go({ kind: 'NPC', query: '收破爛阿利', talk: true }, this);
-        // F7：找不到那位商人（例如不在這個區域的資料裡）時導航會立刻失敗；這時停工並給 MISSING_TOOL，不卡在等待買工具。
+        const err = this.host.navigator.go({ kind: 'NPC', query: known.name, talk: true }, this);
+        // F7：找不到那位商人時導航會立刻失敗；這時停工並給 MISSING_TOOL，不卡在等待買工具。
         if (!err && this.host.navigator.getStatus().phase !== 'FAILED') return;
       } else {
         return;

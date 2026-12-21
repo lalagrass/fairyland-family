@@ -81,6 +81,12 @@ export class AutoNavigator {
   isActive(): boolean { return ['WALKING', 'WAIT_MAP', 'PAUSED_BATTLE', 'TALKING'].includes(this.status.phase); }
 
   /** 開始導航；選填的擁有者僅能取消自己啟動的這一趟。 */
+  /** 目錄裡已知、不在指定地圖的商店 NPC（沒有就回 null）。 */
+  knownShop(exceptMapId: string | null): { name: string; mapId: string } | null {
+    const hit = this.host.dir.knownShops(exceptMapId)[0];
+    return hit ? { name: hit.name, mapId: hit.mapId } : null;
+  }
+
   go(goal: NavGoal, owner?: object): string | null {
     this.cancelInternal(false);
     if (!hostSupportsCommand(this.host.state().capabilities, 'WALK_TO')) {
@@ -339,7 +345,7 @@ export class AutoNavigator {
 
   /** 目標 NPC 所在地圖：目前這張圖看得到就用它，否則查已知目錄。 */
   private resolveNpcMap(q: string, snap: SceneSnapshot): string | null {
-    // 完全同名的優先：「斯坦」不能因為這張圖有「旅行商人斯坦萊」就被當成已經在這裡。
+    // 完全同名的優先：「米露」不能因為這張圖有「旅行商人米露可」就被當成已經在這裡。
     const here = this.findNpc(snap, q);
     if (here && here.name === q) return snap.mapId;
     const hits = this.host.dir.findNpc(q);

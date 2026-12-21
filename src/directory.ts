@@ -1,18 +1,10 @@
 import type { MapAdjacency, SceneSnapshot, SnapshotPortalNode } from './protocol/index';
 
 /** 外掛自己「看過」的世界：每張地圖的名稱、NPC 與出口。宿主沒有世界目錄，所以跨圖資料只能一張一張學。 */
-export interface DirNpc { name: string; mapId: string; mapName: string | null; role?: string | null; seed?: boolean }
+export interface DirNpc { name: string; mapId: string; mapName: string | null; role?: string | null }
 export interface DirMap { mapId: string; name: string | null; npcs: Array<{ id: string; name: string; role: string | null }>; targets: Record<string, string | null> }
 
 interface KvStorage { getItem(k: string): string | null; setItem(k: string, v: string): void }
-
-/**
- * 預先寫入的已知 NPC（來自 fairyland 的地圖資料：村長傑夫在市鎮中心 20010）。
- * 這只是「去哪裡找」的提示，真正的 NPC id 與座標到了該圖仍以快照為準。
- */
-export const SEED_NPCS: DirNpc[] = [
-  { name: '村長傑夫', mapId: '20010', mapName: '市鎮中心', role: 'CHIEF', seed: true },
-];
 
 const KEY = 'family.directory.v1';
 
@@ -58,14 +50,11 @@ export class Directory {
     return this.maps[mapId]?.name ?? null;
   }
 
-  /** 已學到的 NPC，加上還沒走過、但預先知道位置的種子 NPC。 */
+  /** 已學到的 NPC（宿主快照提供或玩家走過的地圖）；不預先寫入任何地點。 */
   allNpcs(): DirNpc[] {
     const all: DirNpc[] = [];
     for (const m of Object.values(this.maps)) {
       for (const n of m.npcs) all.push({ name: n.name, mapId: m.mapId, mapName: m.name, role: n.role });
-    }
-    for (const s of SEED_NPCS) {
-      if (!all.some(a => a.name === s.name && a.mapId === s.mapId)) all.push(s);
     }
     return all;
   }
@@ -76,11 +65,10 @@ export class Directory {
       .map(m => ({ mapId: m.mapId, name: m.name as string }));
   }
 
-  /** 以名稱（完全相符優先，其次包含）找 NPC；已學到的優先於預設清單。 */
+  /** 以名稱（完全相符優先，其次包含）找 NPC（只在已學到的地圖裡找）。 */
   findNpc(query: string): DirNpc[] {
     const all: DirNpc[] = [];
     for (const m of Object.values(this.maps)) for (const n of m.npcs) all.push({ name: n.name, mapId: m.mapId, mapName: m.name, role: n.role });
-    for (const s of SEED_NPCS) if (!all.some(a => a.name === s.name && a.mapId === s.mapId)) all.push(s);
     const q = query.trim();
     if (!q) return [];
     const exact = all.filter(n => n.name === q);
@@ -106,14 +94,18 @@ export class Directory {
     return adj;
   }
 
-  /** 已知、但不在這張圖的 NPC（選單「已知地點」）。 */
+  /** 已學到、不在指定地圖的商店 NPC（工具不夠時找商店用）。 */
+  knownShops(exceptMapId: string | null): DirNpc[] {
+    return this.allNpcs().filter(n => n.role === 'SHOP' && n.mapId !== exceptMapId);
+  }
+
+  /** 已知、但不在這張圖的 NPC（選單「已知地點」）：只含宿主快照提供或玩家走過的地圖。 */
   knownElsewhere(currentMapId: string | null): DirNpc[] {
     const out: DirNpc[] = [];
     for (const m of Object.values(this.maps)) {
       if (m.mapId === currentMapId) continue;
       for (const n of m.npcs) if (n.role === 'CHIEF' || n.role === 'MENTOR' || n.name.includes('村長')) out.push({ name: n.name, mapId: m.mapId, mapName: m.name, role: n.role });
     }
-    for (const s of SEED_NPCS) if (s.mapId !== currentMapId && !out.some(o => o.name === s.name)) out.push(s);
     return out;
   }
 }

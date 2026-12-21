@@ -435,7 +435,7 @@
 - **2026-11-15 實機試玩待修與延伸追蹤（對照 `../fairyland/docs/design/NEXT_PHASE_PLAN.md` §14）**：
   - **外掛端（`src/ui.ts`）【G2 已修正】**：原本 `renderActivity()` 每次呼叫 `actBox.replaceChildren()` 會重建 `<select data-testid="strategy">`，在快照推送時強迫關閉下拉選單；已在 `G2` 將 `strategy` 下拉抽出至靜態 DOM 骨架並僅在未聚焦時同步值，經 `test/ui_strategy.test.ts`（5/5）與雙分頁實測 `scripts/plugin_g2_check.mjs`（17/17）驗證修正。
   - **任務細節揭露與自動任務方向【提案】**：目前外掛沒有任務面板、須先觸發 NPC `DIALOG_OPENED` 才看得到任務選項；後續需評估在協定快照（`SceneSnapshot`）由宿主揭露進行中／可接／目標進度等結構化任務資訊（維持純淨宿主邊界），並於外掛端補上任務摘要區及串接 `AutoNavigator`／`WorkQueue`／`AutoBattler` 的「自動任務」排程。
-  - **宿主端原版對齊進度（`fairyland` §14 `G2 → R1 → R2 → R3` 單區漸進重製規劃）**：(1) **G2（吉恩村單區貫通）已完成**：人類固定出生 `10001` 吉恩村並鎖定 `E／D` 種族至 R3、`parse_map_mobs`/`parse_map.py`/`map_runtime.ts`/`MapExploreStage.tsx` 改依原版 `entry[6]` `XY1..XYk` + `MOB1..MOBk` 矩形決定安全區（吉恩村中央 0 遇敵、外圍草地遇敵）、`ChiefDialog` 開啟改回傳 `true` 解除外掛導航至村長傑夫時的 `GAME_BUSY` 卡關，並同步更新 `10001` 地圖資材與 `NEXT_PHASE_PLAN.md` §14.3.1 Custom Patch Ledger；(2) **下一步為 R1／R2**，比對純自動化重製產出並將客製化修補回補至工具，再進 R3 解鎖綠夫村 `10051` 與伊利村 `40002`。
+  - **宿主端原版對齊進度（`fairyland` §14 `G2 → R1 → R2 → R3` 單區漸進重製規劃）**：(1) **G2（吉恩村單區貫通）已完成**：人類固定出生 `10001` 吉恩村並鎖定 `E／D` 種族至 R3、`parse_map_mobs`/`parse_map.py`/`map_runtime.ts`/`MapExploreStage.tsx` 改依原版 `entry[6]` `XY1..XYk` + `MOB1..MOBk` 矩形決定安全區（吉恩村中央 0 遇敵、外圍草地遇敵）、`ChiefDialog` 開啟改回傳 `true` 解除外掛導航至村長阿燈時的 `GAME_BUSY` 卡關，並同步更新 `10001` 地圖資材與 `NEXT_PHASE_PLAN.md` §14.3.1 Custom Patch Ledger；(2) **下一步為 R1／R2**，比對純自動化重製產出並將客製化修補回補至工具，再進 R3 解鎖綠夫村 `10051` 與伊利村 `40002`。
 
 ## 11. 風險與決策紀錄
 
