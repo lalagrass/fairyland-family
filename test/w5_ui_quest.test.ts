@@ -196,14 +196,14 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
       { mapId: '99001', name: '測試荒原', targets: ['10001'], portals: [] },
     ],
   };
-  const floro = { id: 'npc_floro', name: '佛洛', role: 'QUEST', x: 300, y: 300, gridX: 15, gridY: 15, talkable: true, isAnimal: false, isShop: false };
+  const floro = { id: 'npc_xiaodeng', name: '小燈', role: 'QUEST', x: 300, y: 300, gridX: 15, gridY: 15, talkable: true, isAnimal: false, isShop: false };
   villageSnap.npcs = [floro];
   villageSnap.quests = [
     {
       questId: 13,
-      title: '佛洛的巡邏',
-      npcId: 'npc_floro',
-      npcName: '佛洛',
+      title: '小燈的巡邏',
+      npcId: 'npc_xiaodeng',
+      npcName: '小燈',
       minLevel: 1,
       status: 'AVAILABLE',
       objectives: [
@@ -228,11 +228,11 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
   push(msg({ kind: 'heartbeat', sessionId: 's1', seq: ++seq, mapId: '10001', phase: 'PLAYING', inBattle: false }));
   push(msg({ kind: 'snapshot', seq: ++seq, reason: 'STARTED', snapshot: villageSnap }));
 
-  // 1) 點擊自動接取：應自動導航去佛洛
-  const err = c.perform({ kind: 'QUEST_AUTO', questId: 13, label: '自動佛洛' });
+  // 1) 點擊自動接取：應自動導航去小燈
+  const err = c.perform({ kind: 'QUEST_AUTO', questId: 13, label: '自動小燈' });
   assert(err === null && c.activeQuest() === 13, 'QUEST_AUTO 啟動成功');
   const walkToNpc = sentCmds.filter(x => x.command.type === 'WALK_TO').pop()!;
-  assert(walkToNpc?.command.x === 300 && walkToNpc?.command.y === 300, '步驟1：走向任務 NPC 佛洛');
+  assert(walkToNpc?.command.x === 300 && walkToNpc?.command.y === 300, '步驟1：走向任務 NPC 小燈');
 
   // 模擬抵達並開啟對話 -> 接取任務
   push(msg({ kind: 'command-result', commandId: walkToNpc.commandId, status: 'ACCEPTED' }));
@@ -246,8 +246,8 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
     seq: ++seq,
     event: {
       type: 'DIALOG_OPENED',
-      npcId: 'npc_floro',
-      npcName: '佛洛',
+      npcId: 'npc_xiaodeng',
+      npcName: '小燈',
       role: 'QUEST',
       lines: ['巡邏去吧'],
       options: [
@@ -268,7 +268,7 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
     seq: ++seq,
     event: {
       type: 'DIALOG_UPDATED',
-      npcId: 'npc_floro',
+      npcId: 'npc_xiaodeng',
       lines: ['巡邏去吧（示範）'],
       options: [
         { id: 'ACCEPT_QUEST:13', label: '接受任務' },
@@ -283,8 +283,8 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
   const inProgSnap = JSON.parse(JSON.stringify(villageSnap));
   inProgSnap.quests[0].status = 'IN_PROGRESS';
   inProgSnap.activity.dialog = {
-    npcId: 'npc_floro',
-    npcName: '佛洛',
+    npcId: 'npc_xiaodeng',
+    npcName: '小燈',
     lines: ['巡邏去吧'],
     options: [{ id: 'CLOSE', label: '告辭' }],
   };
@@ -295,7 +295,7 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
   c.tick();
   const closeCmd = sentCmds[sentCmds.length - 1];
   assert(closeCmd.command.type === 'CHOOSE_DIALOG_OPTION' && closeCmd.command.optionId === 'CLOSE', '步驟4：關閉接取後的對話視窗');
-  push(msg({ kind: 'event', seq: ++seq, event: { type: 'DIALOG_CLOSED', npcId: 'npc_floro' } }));
+  push(msg({ kind: 'event', seq: ++seq, event: { type: 'DIALOG_CLOSED', npcId: 'npc_xiaodeng' } }));
   now += 500;
   c.tick();
 
@@ -351,7 +351,7 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
   while (scheduled.length) scheduled.shift()!();
 
   const walkBackFloro = sentCmds[sentCmds.length - 1];
-  assert(walkBackFloro.command.type === 'WALK_TO' && walkBackFloro.command.x === 300, '步驟8：回到吉恩村後走回佛洛身旁');
+  assert(walkBackFloro.command.type === 'WALK_TO' && walkBackFloro.command.x === 300, '步驟8：回到吉恩村後走回小燈身旁');
   push(msg({ kind: 'command-result', commandId: walkBackFloro.commandId, status: 'ACCEPTED' }));
   push(msg({ kind: 'event', seq: ++seq, event: { type: 'COMMAND_COMPLETED', commandId: walkBackFloro.commandId, outcome: 'DONE', code: 'ARRIVED' } }));
   const talkReturn = sentCmds[sentCmds.length - 1];
@@ -362,8 +362,8 @@ suite('D2 + D3: 任務自動推進依 targetMaps 全程巡邏討伐並自動回�
     seq: ++seq,
     event: {
       type: 'DIALOG_OPENED',
-      npcId: 'npc_floro',
-      npcName: '佛洛',
+      npcId: 'npc_xiaodeng',
+      npcName: '小燈',
       role: 'QUEST',
       lines: ['辛苦了！'],
       options: [{ id: 'COMPLETE_QUEST:13', label: '回報任務' }],

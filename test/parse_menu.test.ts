@@ -1,7 +1,7 @@
 import ex from '../fixtures/protocol_examples.json';
 import { isSceneSnapshot, type SceneSnapshot } from '../src/protocol/index';
 import fx from '../fixtures/replay_village.json';
-import { Directory, SEED_NPCS } from '../src/directory';
+import { Directory } from '../src/directory';
 import { buildMenu } from '../src/menu';
 import { parseInput, type UiAction } from '../src/parse';
 import { assert, done, suite } from './helpers';
@@ -91,7 +91,16 @@ const pc = parseInput('製作 青銅塊 2', fx6Village, ctx);
 assert(pc.ok && pc.action.kind === 'QUEUE_CRAFT' && pc.action.recipeId === 20901 && pc.action.count === 2, '製作 青銅塊 2 解析為 QUEUE_CRAFT');
 const ps = parseInput('停止工作', fx6Village, ctx);
 assert(ps.ok && ps.action.kind === 'QUEUE_STOP', '停止工作 解析為 QUEUE_STOP');
-assert(sec('known').items.some(i => i.label === SEED_NPCS[0].name && i.hint === SEED_NPCS[0].mapName), '原有的預設提示仍存在');
+{
+  // #155：沒有預設提示；宿主沒提供、玩家也沒走過時是空清單，並有說明文字。
+  const fresh = new Directory(null);
+  assert(fresh.knownElsewhere(null).length === 0 && fresh.allNpcs().length === 0 && fresh.findNpc('村長').length === 0, '#155 全新目錄沒有任何預設地點或 NPC');
+  const emptyKnown = buildMenu(village, fresh.knownElsewhere('demo-harbor')).find(m => m.key === 'known')!;
+  assert(emptyKnown.items.length === 0 && /宿主還沒提供/.test(emptyKnown.emptyText), '#155 已知地點為空時顯示空狀態說明');
+  const shops = dir.knownShops(null);
+  assert(shops.every(n => n.role === 'SHOP') && dir.knownShops(shops[0]?.mapId ?? 'none').every(n => n.mapId !== (shops[0]?.mapId ?? 'none')), '#155 knownShops 只回目錄裡學到的商店，且排除指定地圖');
+  assert(sec('known').items.every(i => i.label !== '' && dir.allNpcs().some(n => n.name === i.label)), '#155 已知地點只列目錄裡學到的 NPC');
+}
 assert(sec('known').items.some(i => i.label === '燈塔長小滿' && i.hint === '星燈廣場'), '已知地點：看過後知道燈塔長小滿在星燈廣場');
 assert(buildMenu(ex.snapshot.snapshot as SceneSnapshot).length === 6, 'example snapshot builds a menu too');
 dir.learn(town);

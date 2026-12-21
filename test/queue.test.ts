@@ -43,8 +43,8 @@ const villageWithFx6: SceneSnapshot = {
   },
   shops: [
     {
-      npcId: 'npc_收破爛阿利',
-      npcName: '收破爛阿利',
+      npcId: 'npc_demo_peddler',
+      npcName: '雜貨商小鈴',
       goodsStatus: 'RECONSTRUCTED_DEMO',
       goods: [{ itemId: 51005, name: '十字鎬', price: 100 }],
     },
@@ -77,9 +77,9 @@ function harness(opts: { initialInv?: Array<{ itemId: number; name: string; coun
   let inv = opts.initialInv ? [...opts.initialInv] : [];
   let snap: SceneSnapshot = {
     ...villageWithFx6,
-    npcs: villageWithFx6.npcs.some(n => n.name === '收破爛阿利')
+    npcs: villageWithFx6.npcs.some(n => n.name === '雜貨商小鈴')
       ? villageWithFx6.npcs
-      : [...villageWithFx6.npcs, { id: 'npc_收破爛阿利', name: '收破爛阿利', x: 3820, y: 3740, gridX: 47, gridY: 187, role: 'SHOP', talkable: true, isAnimal: false, isShop: true }],
+      : [...villageWithFx6.npcs, { id: 'npc_demo_peddler', name: '雜貨商小鈴', x: 3820, y: 3740, gridX: 47, gridY: 187, role: 'SHOP', talkable: true, isAnimal: false, isShop: true }],
     inventory: inv,
   };
   let px = snap.character.x;
@@ -118,19 +118,19 @@ function harness(opts: { initialInv?: Array<{ itemId: number; name: string; coun
       }
       if (c.type === 'TALK_TO_NPC') {
         result(cmd, 'ACCEPTED');
-        ev({ type: 'DIALOG_OPENED', npcId: c.npcId, npcName: '收破爛阿利', role: 'SHOP', lines: ['歡迎'], options: [{ id: 'OPEN_SHOP', label: '開啟商店' }, { id: 'CLOSE', label: '離開' }], optionsAvailable: true });
+        ev({ type: 'DIALOG_OPENED', npcId: c.npcId, npcName: '雜貨商小鈴', role: 'SHOP', lines: ['歡迎'], options: [{ id: 'OPEN_SHOP', label: '開啟商店' }, { id: 'CLOSE', label: '離開' }], optionsAvailable: true });
         completed(cmd, 'DIALOG_OPENED');
         return;
       }
       if (c.type === 'CHOOSE_DIALOG_OPTION') {
         result(cmd, 'ACCEPTED');
         if (c.optionId === 'OPEN_SHOP') {
-          ev({ type: 'DIALOG_CLOSED', npcId: 'npc_收破爛阿利' });
-          ev({ type: 'SHOP_OPENED', npcId: 'npc_收破爛阿利', npcName: '收破爛阿利', goods: [{ itemId: 51005, name: '十字鎬', price: 100 }] });
+          ev({ type: 'DIALOG_CLOSED', npcId: 'npc_demo_peddler' });
+          ev({ type: 'SHOP_OPENED', npcId: 'npc_demo_peddler', npcName: '雜貨商小鈴', goods: [{ itemId: 51005, name: '十字鎬', price: 100 }] });
         } else if (c.optionId === 'CLOSE_SHOP') {
-          ev({ type: 'SHOP_CLOSED', npcId: 'npc_收破爛阿利' });
+          ev({ type: 'SHOP_CLOSED', npcId: 'npc_demo_peddler' });
         } else if (c.optionId === 'CLOSE') {
-          ev({ type: 'DIALOG_CLOSED', npcId: 'npc_收破爛阿利' });
+          ev({ type: 'DIALOG_CLOSED', npcId: 'npc_demo_peddler' });
         }
         completed(cmd, 'DONE');
         return;

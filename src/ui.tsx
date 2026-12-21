@@ -625,7 +625,7 @@ function FamilyApp({ modeLabel, state, conn, aux, perform, submit, strategyRef }
   const menuSections = useMemo(() => {
     if (!snap) return [];
     return buildMenu(snap, aux.known).filter(
-      sec => !((sec.key === 'animals' || sec.key === 'known') && sec.items.length === 0),
+      sec => !(sec.key === 'animals' && sec.items.length === 0),
     );
   }, [snap, aux.known]);
 

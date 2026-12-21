@@ -120,7 +120,7 @@ export function buildMenu(snap: SceneSnapshot, known: DirNpc[] = []): MenuSectio
     {
       key: 'known', label: '已知地點',
       items: known.map(n => ({ label: n.name, hint: n.mapName ?? n.mapId, action: talk(n, `前往並對話：${n.name}`) })),
-      emptyText: '（還沒看過其他地圖的重要 NPC）',
+      emptyText: '（宿主還沒提供、你也還沒走過其他地圖的重要 NPC；走到別張圖或收到宿主資料後會出現在這裡）',
     },
     {
       key: 'goto', label: '前往',
